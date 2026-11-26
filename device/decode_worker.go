@@ -21,6 +21,11 @@ const (
 	decodeEvery = 2 * time.Second
 	// decodeBatch bounds the uplinks of one transaction.
 	decodeBatch = 1000
+	// sweepEvery is how often the worker replays the alarms that a batch left
+	// waiting. Such a device is rare, so the sweep can be slow.
+	sweepEvery = time.Minute
+	// sweepBatch bounds the devices of one sweep transaction.
+	sweepBatch = 100
 )
 
 // decodeWorker decodes the pending uplinks and keeps the alarms of their
@@ -63,14 +68,64 @@ func (w *decodeWorker) loop() {
 	defer close(w.done)
 	ticker := time.NewTicker(decodeEvery)
 	defer ticker.Stop()
+	sweeper := time.NewTicker(sweepEvery)
+	defer sweeper.Stop()
+	w.drain()
+	w.sweep()
 	for {
-		w.drain()
 		select {
 		case <-ticker.C:
+			w.drain()
+		case <-sweeper.C:
+			w.sweep()
 		case <-w.stop:
 			return
 		}
 	}
+}
+
+// sweep replays the alarms of the devices that a batch left waiting, until
+// none is left. A failure is logged; the next tick tries again.
+func (w *decodeWorker) sweep() {
+	for {
+		select {
+		case <-w.stop:
+			return
+		default:
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		n, err := w.runSweep(ctx)
+		cancel()
+		if err != nil {
+			w.logger.Warn("device: replay waiting alarms", slog.Any("err", err))
+			return
+		}
+		if n < sweepBatch {
+			return
+		}
+	}
+}
+
+// runSweep replays the alarms of up to sweepBatch waiting devices in one
+// transaction, and returns how many it replayed.
+func (w *decodeWorker) runSweep(ctx context.Context) (int, error) {
+	var n int
+	err := pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
+		repo := newDecodeRepo(tx)
+		keys, err := repo.staleAlarms(ctx, sweepBatch)
+		if err != nil {
+			return err
+		}
+		n = len(keys)
+		for _, k := range keys {
+			// alarms_through is null, so updateAlarms replays all the rows.
+			if err := updateAlarms(ctx, repo, k, nil, nil); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return n, err
 }
 
 // drain runs batches until a batch is not full. A failure is logged; the

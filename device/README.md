@@ -121,6 +121,10 @@ transaction. Both take the file as a text/csv body, which an HTML form cannot se
   after `devices.alarms_through`, the worker applies them to the active alarms. Else (a decoder
   change, an attach, a late uplink) it deletes the alarms of the device and replays all its
   decoded rows. `alarms_through` null means "replay".
+- Once a minute, and at start, the worker also sweeps: it replays each device with
+  `alarms_through` null, uplinks, and none left to decode. Two server processes can leave a
+  device so, when each saw the uplinks of the other as pending. The sweep locks the device row,
+  so two sweeps never replay one device at once.
 - An alarm clears only on an uplink that reports its kind (`decoder.Result.Reported`).
 - The pulse days are Europe/Chisinau days. The last pulse count of a day is its maximum, because
   a pulse count only increases. The delta of the first day of a range comes from the last count

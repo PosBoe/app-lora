@@ -188,6 +188,37 @@ func TestDecodeWorker(t *testing.T) {
 		assert.Empty(t, alarmsOf(t, d3.ID))
 	})
 
+	t.Run("the sweep replays the alarms that a batch left waiting", func(t *testing.T) {
+		eui := randomDevEUI()
+		d := env.device(t, org, deviceRequest{DevEUI: eui, Name: "waiting", DeviceModelID: m.ID})
+		setDecoder(t, m.ID, &decoderID)
+		send(t, eui, 1, 11, 5, 1) // low battery
+		drain(t)
+		require.Len(t, alarmsOf(t, d.ID), 1)
+
+		// Two workers that each saw the uplinks of the other as pending
+		// leave the device so: marked for a replay, with nothing to decode.
+		_, err := env.pool.Exec(ctx, `UPDATE devices SET alarms_through = NULL WHERE id = $1`, d.ID)
+		require.NoError(t, err)
+		_, err = env.pool.Exec(ctx, `DELETE FROM alarms WHERE device_id = $1`, d.ID)
+		require.NoError(t, err)
+		drain(t)
+		require.Empty(t, alarmsOf(t, d.ID), "a batch does not look at the device")
+
+		for {
+			n, err := w.runSweep(ctx)
+			require.NoError(t, err)
+			if n < sweepBatch {
+				break
+			}
+		}
+		assert.Len(t, alarmsOf(t, d.ID), 1)
+		var through *time.Time
+		require.NoError(t, env.pool.QueryRow(ctx,
+			`SELECT alarms_through FROM devices WHERE id = $1`, d.ID).Scan(&through))
+		assert.NotNil(t, through, "a replayed device leaves the sweep")
+	})
+
 	t.Run("uplinks split across batches still raise their alarm", func(t *testing.T) {
 		eui := randomDevEUI()
 		d := env.device(t, org, deviceRequest{DevEUI: eui, Name: "split", DeviceModelID: m.ID})

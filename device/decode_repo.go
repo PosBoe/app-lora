@@ -123,6 +123,32 @@ func (r *decodeRepo) decodedRows(ctx context.Context, k deviceKey) ([]decodedRow
 	})
 }
 
+// staleAlarms locks and returns up to limit devices whose alarms wait for a
+// replay: alarms_through is null, the device has uplinks, and none is left
+// to decode. Two workers that each saw the uplinks of the other as pending
+// leave a device in this state. SKIP LOCKED passes a device that another
+// transaction holds, so two sweeps never replay one device at once.
+func (r *decodeRepo) staleAlarms(ctx context.Context, limit int) ([]deviceKey, error) {
+	rows, err := r.q.Query(ctx, `
+		SELECT d.organization_id, d.id FROM devices d
+		WHERE d.alarms_through IS NULL
+			AND EXISTS (SELECT 1 FROM uplinks u
+				WHERE u.organization_id = d.organization_id AND u.device_id = d.id)
+			AND NOT EXISTS (SELECT 1 FROM uplinks u
+				WHERE u.organization_id = d.organization_id AND u.device_id = d.id AND u.decode_pending)
+		ORDER BY d.id
+		LIMIT $1
+		FOR NO KEY UPDATE OF d SKIP LOCKED`, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (deviceKey, error) {
+		var k deviceKey
+		err := row.Scan(&k.OrganizationID, &k.DeviceID)
+		return k, err
+	})
+}
+
 // lastReceivedAt returns the receive time of the newest uplink of a device,
 // or nil when it has none.
 func (r *decodeRepo) lastReceivedAt(ctx context.Context, k deviceKey) (*time.Time, error) {
