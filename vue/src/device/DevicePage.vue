@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatDateTime } from '@/lib/i18n'
+import { newSequence } from '@/lib/sequence'
 
 import DailyPulseChart from './DailyPulseChart.vue'
 import DeviceDialog from './DeviceDialog.vue'
@@ -37,19 +38,31 @@ const error = shallowRef<unknown>()
 
 const id = computed(() => Number(route.params.id))
 
+// Each loader numbers its requests: after a switch to another device, a
+// slow answer for the previous one is dropped.
+const deviceSeq = newSequence()
+const pulsesSeq = newSequence()
+const alarmsSeq = newSequence()
+
 async function reload() {
+  const isLatest = deviceSeq.next()
   loading.value = true
   error.value = undefined
   try {
-    device.value = await fetchDevice(id.value)
+    const next = await fetchDevice(id.value)
+    if (isLatest()) {
+      device.value = next
+    }
   } catch (err) {
-    error.value = err
+    if (isLatest()) {
+      error.value = err
+    }
   } finally {
-    loading.value = false
+    if (isLatest()) {
+      loading.value = false
+    }
   }
 }
-
-watch(id, reload, { immediate: true })
 
 const {
   uplinks,
@@ -101,11 +114,17 @@ const pulses = shallowRef<PulseData>()
 const pulsesError = shallowRef<unknown>()
 
 async function loadPulses() {
+  const isLatest = pulsesSeq.next()
   pulsesError.value = undefined
   try {
-    pulses.value = await fetchPulses(id.value, range.value)
+    const next = await fetchPulses(id.value, range.value)
+    if (isLatest()) {
+      pulses.value = next
+    }
   } catch (err) {
-    pulsesError.value = err
+    if (isLatest()) {
+      pulsesError.value = err
+    }
   }
 }
 
@@ -114,12 +133,17 @@ const alarmTotal = shallowRef(0)
 const alarmPage = shallowRef(1)
 
 async function loadAlarms() {
+  const isLatest = alarmsSeq.next()
   try {
     const data = await fetchAlarms(id.value, alarmPage.value)
-    alarms.value = data.alarms
-    alarmTotal.value = data.total
+    if (isLatest()) {
+      alarms.value = data.alarms
+      alarmTotal.value = data.total
+    }
   } catch {
-    alarms.value = []
+    if (isLatest()) {
+      alarms.value = []
+    }
   }
 }
 
@@ -133,6 +157,24 @@ watch(
 watch(
   [() => device.value?.device_model.has_decoder, id, alarmPage],
   ([hasDecoder]) => hasDecoder && loadAlarms(),
+  { immediate: true },
+)
+
+// Another device starts from its own first page, with nothing of the
+// previous device on screen.
+watch(
+  id,
+  (next, prev) => {
+    if (prev !== undefined) {
+      device.value = undefined
+      pulses.value = undefined
+      alarms.value = []
+      alarmTotal.value = 0
+      uplinkPage.value = 1
+      alarmPage.value = 1
+    }
+    void reload()
+  },
   { immediate: true },
 )
 

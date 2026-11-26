@@ -66,6 +66,7 @@ describe('DevicesPage', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-test="device-row-name"]').text()).toBe('Bloc A')
+    expect(wrapper.get('[data-test="device-row-name"]').attributes('href')).toBe('/devices/7')
     expect(wrapper.text()).toContain('70B3D57ED0001234')
     expect(wrapper.text()).toContain('Milesight EM300-DI')
     expect(wrapper.text()).toContain('Apă')

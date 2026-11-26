@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import { newSequence } from '@/lib/sequence'
 
 // Uplink mirrors uplinkResponse in device/uplink_handler.go.
 export interface Uplink {
@@ -51,14 +52,17 @@ export function useUnmatched() {
   return { unmatched, reload }
 }
 
-// useDeviceUplinks loads pages of the uplinks of one device.
+// useDeviceUplinks loads pages of the uplinks of one device. Only the
+// answer to the newest load is kept.
 export function useDeviceUplinks() {
   const uplinks = shallowRef<Uplink[]>([])
   const total = shallowRef(0)
   const loading = shallowRef(false)
   const error = shallowRef<unknown>()
+  const seq = newSequence()
 
   async function load(deviceId: number, page: number) {
+    const isLatest = seq.next()
     loading.value = true
     error.value = undefined
     try {
@@ -66,12 +70,18 @@ export function useDeviceUplinks() {
         `/devices/${deviceId}/uplinks`,
         { params: { page } },
       )
-      uplinks.value = data.uplinks
-      total.value = data.total
+      if (isLatest()) {
+        uplinks.value = data.uplinks
+        total.value = data.total
+      }
     } catch (err) {
-      error.value = err
+      if (isLatest()) {
+        error.value = err
+      }
     } finally {
-      loading.value = false
+      if (isLatest()) {
+        loading.value = false
+      }
     }
   }
 

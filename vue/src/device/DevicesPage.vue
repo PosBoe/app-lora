@@ -134,6 +134,9 @@ const filterGroupName = computed(
 
 //------------------------------------------------------------------------------
 
+// A row opens its device on a click anywhere in it. The device name is a
+// link, so the keyboard reaches each device with Tab and opens it with Enter.
+
 // selectable is a list that offers the bulk actions: not the admin view and
 // not the archive.
 const selectable = computed(() => !readOnly.value && !filter.value.archived)
@@ -389,8 +392,15 @@ async function confirmArchive() {
                   @update:model-value="(on: boolean) => setSelected(d.id, on)"
                 />
               </td>
-              <td class="whitespace-nowrap font-medium" data-test="device-row-name">
-                {{ d.name }}
+              <td class="whitespace-nowrap font-medium">
+                <router-link
+                  :to="{ name: 'Device', params: { id: d.id } }"
+                  class="rounded-sm text-fg! hover:no-underline focus-visible:outline-2 focus-visible:outline-acc"
+                  data-test="device-row-name"
+                  @click.stop
+                >
+                  {{ d.name }}
+                </router-link>
               </td>
               <td>
                 <div class="flex gap-1">

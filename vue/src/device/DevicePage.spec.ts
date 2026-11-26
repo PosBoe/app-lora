@@ -158,4 +158,49 @@ describe('DevicePage', () => {
     expect(wrapper.get('[data-test="alarm-kind"]').text()).toBe('Baterie descărcată')
     expect(wrapper.get('[data-test="alarm-active"]').text()).toBe('activă')
   })
+
+  it('keeps the newest device when a slow answer for the previous one arrives', async () => {
+    const deviceOf = (id: number, name: string) => ({
+      id,
+      dev_eui: '70b3d57ed000123' + id,
+      name,
+      device_model: {
+        id: 3,
+        vendor: 'Milesight',
+        model: 'EM300-DI',
+        has_decoder: false,
+        decoder_name: null,
+      },
+      meter_type: null,
+      address: null,
+      note: null,
+      archived_at: null,
+      created_at: '',
+      updated_at: '',
+      groups: [],
+      active_alarms: [],
+      last_uplink_at: null,
+    })
+    let releaseFirst: () => void = () => {}
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url.endsWith('/uplinks')) {
+        return response(200, { uplinks: [], total: 0 })
+      }
+      if (url === '/devices/7') {
+        await new Promise<void>((resolve) => {
+          releaseFirst = resolve
+        })
+        return response(200, deviceOf(7, 'Slow A'))
+      }
+      return response(200, deviceOf(8, 'Fast B'))
+    })
+    const wrapper = mountApp(DevicePage)
+    await wrapper.vm.$router.push('/devices/7')
+    await wrapper.vm.$router.push('/devices/8')
+    await flushPromises()
+    releaseFirst()
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="page-title"]').text()).toBe('Fast B')
+  })
 })
