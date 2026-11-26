@@ -37,8 +37,12 @@ type decodeWorker struct {
 	logger *slog.Logger
 	// batch bounds the uplinks of one transaction; a test makes it small.
 	batch int
-	stop  chan struct{}
-	done  chan struct{}
+	// organizationID limits the worker to one organization, or 0 for all.
+	// A test sets it, so the worker touches only the rows of the test on the
+	// shared test database.
+	organizationID int64
+	stop           chan struct{}
+	done           chan struct{}
 }
 
 func newDecodeWorker(pool *pgxpool.Pool, logger *slog.Logger) *decodeWorker {
@@ -112,7 +116,7 @@ func (w *decodeWorker) runSweep(ctx context.Context) (int, error) {
 	var n int
 	err := pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
 		repo := newDecodeRepo(tx)
-		keys, err := repo.staleAlarms(ctx, sweepBatch)
+		keys, err := repo.staleAlarms(ctx, sweepBatch, w.organizationID)
 		if err != nil {
 			return err
 		}
@@ -167,7 +171,7 @@ func (w *decodeWorker) runOnce(ctx context.Context) (int, error) {
 	var n int
 	err := pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
 		repo := newDecodeRepo(tx)
-		batch, err := repo.pending(ctx, w.batch)
+		batch, err := repo.pending(ctx, w.batch, w.organizationID)
 		if err != nil {
 			return err
 		}

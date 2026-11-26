@@ -41,6 +41,7 @@ func TestDecodeWorker(t *testing.T) {
 	m := env.model(t, org, "Milesight", "EM300-DI")
 	cs := env.integration(t, org, kindChirpStack)
 	w := newDecodeWorker(env.pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w.organizationID = org
 	decoderID := "milesight_em300_di"
 
 	drain := func(t *testing.T) {
@@ -230,6 +231,7 @@ func TestDecodeWorker(t *testing.T) {
 		send(t, eui, 3, 10, 5, 3) // still low
 		small := newDecodeWorker(env.pool, w.logger)
 		small.batch = 1
+		small.organizationID = org
 		for {
 			n, err := small.runOnce(ctx)
 			require.NoError(t, err)
@@ -256,6 +258,24 @@ func TestDecodeWorker(t *testing.T) {
 		require.Len(t, alarms, 1)
 		assert.Equal(t, hour(14), alarms[0].RaisedAt.UTC())
 		assert.Nil(t, alarms[0].ClearedAt, "the earlier uplink does not clear a later alarm")
+	})
+
+	t.Run("a worker for one organization leaves the others alone", func(t *testing.T) {
+		other := env.organization(t)
+		om := env.model(t, other, "Milesight", "EM300-DI")
+		ocs := env.integration(t, other, kindChirpStack)
+		eui := randomDevEUI()
+		od := env.device(t, other, deviceRequest{DevEUI: eui, Name: "theirs", DeviceModelID: om.ID})
+		rec := env.ingest(t, chirpStackUpPath, ocs.Secret, "application/json",
+			chirpStackPayload(eui, 1, hour(12), em300Payload(50, 1)))
+		require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+
+		drain(t)
+		var pending bool
+		require.NoError(t, env.pool.QueryRow(ctx,
+			`SELECT decode_pending FROM uplinks WHERE organization_id = $1 AND device_id = $2`,
+			other, od.ID).Scan(&pending))
+		assert.True(t, pending)
 	})
 
 	t.Run("the loop starts and stops", func(t *testing.T) {

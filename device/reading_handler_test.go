@@ -20,6 +20,7 @@ func TestReadingsAndDecoderAssignment(t *testing.T) {
 	m := env.model(t, org, "Milesight", "EM300-DI")
 	cs := env.integration(t, org, kindChirpStack)
 	w := newDecodeWorker(env.pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w.organizationID = org
 	drain := func(t *testing.T) {
 		t.Helper()
 		for {
