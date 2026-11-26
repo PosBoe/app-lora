@@ -82,4 +82,20 @@ describe('ProfilePage', () => {
     expect(wrapper.get('[data-test="profile-status"]').text()).toBe('Profil completat')
     expect(useToast().message.value).toBe('Profilul a fost salvat')
   })
+
+  it('keeps the unsaved contacts when the password changes', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue(response(204, ''))
+    const wrapper = mountApp(ProfilePage)
+
+    await wrapper.get('[data-test="email-input"]').setValue('nou@apa.md')
+    await wrapper.get('[data-test="current-password-input"]').setValue('old-password')
+    await wrapper.get('[data-test="new-password-input"]').setValue('new-password')
+    await wrapper.get('[data-test="password-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(useToast().message.value).toBe('Parola a fost schimbată')
+    expect(wrapper.get<HTMLInputElement>('[data-test="email-input"]').element.value).toBe(
+      'nou@apa.md',
+    )
+  })
 })

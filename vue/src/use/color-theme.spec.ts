@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { COLOR_THEME_STORAGE_KEY, initialColorTheme } from './color-theme'
@@ -18,5 +21,10 @@ describe('initialColorTheme', () => {
     expect(initialColorTheme()).toBe('light')
     localStorage.setItem(COLOR_THEME_STORAGE_KEY, 'sepia')
     expect(initialColorTheme()).toBe('dark')
+  })
+
+  it('shares its storage key with the pre-paint script of index.html', () => {
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')
+    expect(html).toContain(`localStorage.getItem('${COLOR_THEME_STORAGE_KEY}')`)
   })
 })

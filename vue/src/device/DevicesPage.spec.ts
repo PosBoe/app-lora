@@ -126,4 +126,28 @@ describe('DevicesPage', () => {
     wrapper.unmount()
     document.body.innerHTML = ''
   })
+
+  it('goes to the last page when the page is past the end', async () => {
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url: string, config) => {
+      if (url === '/unmatched') {
+        return response(200, { dev_euis: [] })
+      }
+      if (url === '/device-groups') {
+        return response(200, { device_groups: [] })
+      }
+      if (url === '/device-models') {
+        return response(200, { device_models: [] })
+      }
+      const page = (config?.params as { page: number }).page
+      return response(200, { devices: page === 2 ? [device] : [], total: 51 })
+    })
+    const wrapper = mountApp(DevicesPage)
+    await wrapper.vm.$router.push({ path: '/', query: { page: '3' } })
+    await vi.waitFor(() => expect(wrapper.vm.$route.query.page).toBe('2'))
+    await flushPromises()
+
+    const lastList = get.mock.calls.filter(([url]) => url === '/devices').at(-1)
+    expect((lastList?.[1]?.params as { page: number }).page).toBe(2)
+    expect(wrapper.get('[data-test="device-row-name"]').text()).toBe('Bloc A')
+  })
 })

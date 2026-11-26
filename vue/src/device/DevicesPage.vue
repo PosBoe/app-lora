@@ -78,6 +78,14 @@ watch(search, (q) => applySearch(q.trim()))
 
 watch(filter, (f) => load(f), { immediate: true })
 
+// A page past the end, for example after the last devices of the last page
+// were archived, goes to the last page that has devices.
+watch([devices, total], ([list, n]) => {
+  if (!list.length && n > 0 && filter.value.page > 1) {
+    setFilter({ page: Math.ceil(n / PER_PAGE) })
+  }
+})
+
 // filterModel binds a filter pill to one field of the URL filter.
 function filterModel<K extends 'modelId' | 'groupId' | 'meterType' | 'archived'>(key: K) {
   return computed<DeviceFilter[K]>({

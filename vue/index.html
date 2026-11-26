@@ -8,6 +8,18 @@
     <meta name="color-scheme" content="dark light" />
 
     <title>Impuls</title>
+    <!--
+      Set the stored color theme before the first paint, so a light theme does not flash dark.
+      The key and the values mirror src/use/color-theme.ts, which owns the theme after start.
+    -->
+    <script>
+      try {
+        var theme = localStorage.getItem('lora.theme')
+        document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark'
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark'
+      }
+    </script>
   </head>
 
   <body>

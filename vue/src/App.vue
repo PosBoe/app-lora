@@ -30,24 +30,39 @@ const memberNav = computed(() => !me.value?.is_admin || adminView.readOnly.value
 
 const counts = shallowRef<Partial<NavCounts> & { organizations?: number }>({})
 
+// latestCounts numbers the count requests, so a slow answer for the other
+// navigation cannot replace the newest one.
+let latestCounts = 0
+
 async function loadCounts() {
+  const request = ++latestCounts
   try {
+    let next: typeof counts.value
     if (memberNav.value) {
-      counts.value = await fetchNavCounts()
+      next = await fetchNavCounts()
     } else {
       const { data } = await api.get<{ organizations: unknown[] }>('/admin/organizations')
-      counts.value = { organizations: data.organizations.length }
+      next = { organizations: data.organizations.length }
+    }
+    if (request === latestCounts) {
+      counts.value = next
     }
   } catch {
     // The counts are a hint; the pages work without them.
   }
 }
 
-watch(
-  () => [shell.value, route.path, memberNav.value] as const,
-  ([inShell]) => inShell && loadCounts(),
-  { immediate: true },
-)
+// The counts load when the sidebar section changes, and after a write that
+// succeeds, such as a new device or a deleted group.
+const reloadCounts = useDebounceFn(() => shell.value && loadCounts(), 300)
+
+api.interceptors.response.use((res) => {
+  const method = res.config.method?.toLowerCase()
+  if (method && method !== 'get' && !res.config.url?.startsWith('/auth/')) {
+    void reloadCounts()
+  }
+  return res
+})
 
 // section is the sidebar item of the page: a device page and the import
 // belong to the device list.
@@ -55,6 +70,12 @@ const section = computed(() => {
   const name = String(route.name ?? '')
   return name === 'Device' || name === 'DeviceImport' ? 'Home' : name
 })
+
+watch(
+  () => [shell.value, section.value, memberNav.value] as const,
+  ([inShell]) => inShell && loadCounts(),
+  { immediate: true },
+)
 
 const navItems = computed<SidebarItem[]>(() => {
   const item = (key: string, name: string, label: string, count?: number): SidebarItem => ({

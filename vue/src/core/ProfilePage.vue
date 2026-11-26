@@ -25,18 +25,20 @@ const email = shallowRef('')
 const phone = shallowRef('')
 const language = shallowRef<Language>('ro')
 
-// The form starts from the stored profile.
+// The form starts from the stored profile, and follows it only when the
+// profile or the language changes: a password change gives a new session
+// object, and must not drop the contacts that the user has not saved.
 watch(
-  me,
-  (m) => {
-    if (!m) {
+  [() => me.value?.profile, () => me.value?.language],
+  ([profile, lang]) => {
+    if (!profile || !lang) {
       return
     }
-    firstName.value = m.profile.first_name ?? ''
-    lastName.value = m.profile.last_name ?? ''
-    email.value = m.profile.email ?? ''
-    phone.value = (m.profile.phone ?? '').replace(PHONE_PREFIX, '')
-    language.value = m.language
+    firstName.value = profile.first_name ?? ''
+    lastName.value = profile.last_name ?? ''
+    email.value = profile.email ?? ''
+    phone.value = (profile.phone ?? '').replace(PHONE_PREFIX, '')
+    language.value = lang
   },
   { immediate: true },
 )

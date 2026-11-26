@@ -2,7 +2,8 @@ import { useTheme } from 'vuetify'
 
 import { THEMES, type ThemeName } from '@/lib/tokens'
 
-// COLOR_THEME_STORAGE_KEY is the localStorage key of the chosen theme.
+// COLOR_THEME_STORAGE_KEY is the localStorage key of the chosen theme. The
+// script in index.html reads it too, before the first paint.
 export const COLOR_THEME_STORAGE_KEY = 'lora.theme'
 
 // DEFAULT_COLOR_THEME is the theme before the user picks one.
