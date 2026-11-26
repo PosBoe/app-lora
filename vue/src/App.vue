@@ -56,9 +56,13 @@ async function loadCounts() {
 // succeeds, such as a new device or a deleted group.
 const reloadCounts = useDebounceFn(() => shell.value && loadCounts(), 300)
 
+// READ_ONLY_POSTS are the POST routes that change no data.
+const READ_ONLY_POSTS = ['/devices/import/preview']
+
 api.interceptors.response.use((res) => {
   const method = res.config.method?.toLowerCase()
-  if (method && method !== 'get' && !res.config.url?.startsWith('/auth/')) {
+  const url = res.config.url ?? ''
+  if (method && method !== 'get' && !url.startsWith('/auth/') && !READ_ONLY_POSTS.includes(url)) {
     void reloadCounts()
   }
   return res
