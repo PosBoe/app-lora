@@ -73,6 +73,9 @@ The binary is `cmd/lora`:
   a PR.
 - `task test:setup` — creates the migrated `lora_test` database for integration tests.
 - `task test:full` — every Go test without `-short`, also the tests that use the test database.
+- `.github/workflows/ci.yml` runs these gates on every push to `main` and `dev` and on every pull
+  request: `task test:setup`, `task test:vet`, `task test:full`, `task lint:go`, and in `vue/` the
+  type check, the lint, the format check, the unit tests, the component tags, and the build.
 - `task lint`, `task fmt` — linters and formatters for both languages.
 
 ## Directory map
