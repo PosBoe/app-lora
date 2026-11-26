@@ -399,6 +399,7 @@ export const ru: Messages = {
     unauthenticated: 'Сессия истекла. Войдите снова.',
     password_change_required: 'Сначала задайте новый пароль.',
     forbidden: 'У вас нет доступа к этому действию.',
+    cross_site_request: 'Запрос пришёл с другого сайта и отклонён.',
     admin_read_only: 'Администратор только просматривает данные организации.',
     invalid_current_password: 'Текущий пароль неверен.',
     password_too_short: 'Новый пароль — минимум 8 символов.',

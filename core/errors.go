@@ -38,6 +38,7 @@ var (
 	errPhoneInvalid            = &ruleError{"phone_invalid", "the phone is +373 and 8 digits"}
 	errLanguageInvalid         = &ruleError{"language_invalid", "the language is ro or ru"}
 	errAdminReadOnly           = &ruleError{"admin_read_only", "an admin reads an organization and changes none of it"}
+	errCrossSite               = &ruleError{"cross_site_request", "a page of another site cannot send this request"}
 )
 
 // ruleStatus is the HTTP status of each rule error.
@@ -63,6 +64,7 @@ var ruleStatus = map[*ruleError]int{
 	errPhoneInvalid:            http.StatusBadRequest,
 	errLanguageInvalid:         http.StatusBadRequest,
 	errAdminReadOnly:           http.StatusForbidden,
+	errCrossSite:               http.StatusForbidden,
 }
 
 // toHTTP turns a rule error into an *httpkit.Error. It returns any other

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -52,11 +53,14 @@ const (
 )
 
 // Guard resolves the session cookie of a request and enforces the access of
-// a route. Other contexts wrap their routes with Member.
+// a route. Other contexts wrap their routes with Member. It also refuses a
+// write that a browser sends from another site.
 type Guard struct {
 	auth   *authService
 	cookie cookieSettings
-	logger *slog.Logger
+	// siteOrigin is the origin of site.url, such as https://lora.md.
+	siteOrigin string
+	logger     *slog.Logger
 }
 
 // cookieSettings are the attributes of the session cookie.
@@ -72,7 +76,8 @@ func newGuard(auth *authService, conf *appconf.Config, logger *slog.Logger) *Gua
 			secure: strings.HasPrefix(conf.Site.URL, "https://"),
 			ttl:    conf.Auth.SessionTTL,
 		},
-		logger: logger,
+		siteOrigin: originOf(conf.Site.URL),
+		logger:     logger,
 	}
 }
 
@@ -129,6 +134,10 @@ func callerOf(p *principal) Caller {
 // principal in the request context, and writes the error of fn.
 func (m *Guard) wrap(level access, fn apiFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if err := m.checkSite(req); err != nil {
+			httpkit.WriteError(w, req, m.logger, toHTTP(err))
+			return
+		}
 		if level != accessPublic {
 			p, err := m.authenticate(w, req)
 			var c Caller
@@ -168,6 +177,38 @@ func (m *Guard) authenticate(w http.ResponseWriter, req *http.Request) (*princip
 		m.setCookie(w, cookie.Value)
 	}
 	return p, nil
+}
+
+// checkSite refuses a write that a browser sends from another site, as a
+// CSRF defense next to the SameSite cookie. A read passes. A browser that
+// sets Sec-Fetch-Site must say same-origin, or none for a request the user
+// typed. A browser without it must send the Origin of site.url. A request
+// with neither header is not from a browser page, so it passes.
+func (m *Guard) checkSite(req *http.Request) error {
+	switch req.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return nil
+	}
+	if site := req.Header.Get("Sec-Fetch-Site"); site != "" {
+		if site == "same-origin" || site == "none" {
+			return nil
+		}
+		return errCrossSite
+	}
+	if origin := req.Header.Get("Origin"); origin != "" && origin != m.siteOrigin {
+		return errCrossSite
+	}
+	return nil
+}
+
+// originOf returns the scheme and the host of a URL, or "" for a URL that
+// has none.
+func originOf(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 // callerFor checks the access level of the route and returns the caller of

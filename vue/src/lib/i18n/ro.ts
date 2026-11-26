@@ -402,6 +402,7 @@ export const ro = {
     unauthenticated: 'Sesiunea a expirat. Intră din nou.',
     password_change_required: 'Setează mai întâi o parolă nouă.',
     forbidden: 'Nu ai acces la această acțiune.',
+    cross_site_request: 'Cererea a venit de pe alt site și a fost refuzată.',
     admin_read_only: 'Administratorul doar citește datele organizației.',
     invalid_current_password: 'Parola curentă este greșită.',
     password_too_short: 'Parola nouă — cel puțin 8 caractere.',

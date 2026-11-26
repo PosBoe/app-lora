@@ -116,3 +116,44 @@ func TestGuardAdmin(t *testing.T) {
 	member := env.do(t, http.MethodGet, "/api/v1/test/admin", nil, env.login(t, login, testPassword))
 	assert.Equal(t, http.StatusForbidden, member.Code)
 }
+
+func TestGuardRefusesCrossSiteWrites(t *testing.T) {
+	env := newTestEnv(t)
+	login, _, _ := env.member(t)
+	token := env.login(t, login, testPassword)
+	handler := env.guard().Member(func(w http.ResponseWriter, _ *http.Request) error {
+		httpkit.NoContent(w)
+		return nil
+	})
+	env.mux.Handle("GET /api/v1/test/site", handler)
+	env.mux.Handle("POST /api/v1/test/site", handler)
+
+	cases := []struct {
+		name    string
+		method  string
+		headers map[string]string
+		want    int
+	}{
+		{"a page of the app", http.MethodPost, map[string]string{"Sec-Fetch-Site": "same-origin"}, http.StatusNoContent},
+		{"a typed request", http.MethodPost, map[string]string{"Sec-Fetch-Site": "none"}, http.StatusNoContent},
+		{"another site", http.MethodPost, map[string]string{"Sec-Fetch-Site": "cross-site"}, http.StatusForbidden},
+		{"a sibling subdomain", http.MethodPost, map[string]string{"Sec-Fetch-Site": "same-site"}, http.StatusForbidden},
+		{"an old browser on the site", http.MethodPost, map[string]string{"Origin": "https://lora.test"}, http.StatusNoContent},
+		{"an old browser on another site", http.MethodPost, map[string]string{"Origin": "https://evil.test"}, http.StatusForbidden},
+		{"no browser", http.MethodPost, nil, http.StatusNoContent},
+		{"a read from another site", http.MethodGet, map[string]string{"Sec-Fetch-Site": "cross-site"}, http.StatusNoContent},
+	}
+	for _, tc := range cases {
+		rec := env.doWith(t, tc.method, "/api/v1/test/site", nil, token, tc.headers)
+		assert.Equal(t, tc.want, rec.Code, tc.name)
+		if tc.want == http.StatusForbidden {
+			assert.Equal(t, "cross_site_request", errorCode(t, rec), tc.name)
+		}
+	}
+
+	t.Run("a public route too", func(t *testing.T) {
+		rec := env.doWith(t, http.MethodPost, "/api/v1/auth/login", loginRequest{Login: login, Password: testPassword},
+			"", map[string]string{"Sec-Fetch-Site": "cross-site"})
+		assert.Equal(t, http.StatusForbidden, rec.Code)
+	})
+}

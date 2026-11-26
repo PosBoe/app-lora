@@ -44,6 +44,18 @@ the user with `CallerFrom`.
   `IsAdmin` true. The guard ignores the header of a member.
 - `accessAdmin`: as `accessUser`, and the user is an admin.
 
+## Cross-site writes
+
+`Guard.wrap` refuses a write (any method but `GET`, `HEAD`, `OPTIONS`) that a browser sends from
+another site, with 403 `cross_site_request`. This is a CSRF defense next to the `SameSite=Lax`
+cookie: a sibling subdomain is the same site for the cookie, but not the same origin.
+
+- A browser that sets `Sec-Fetch-Site` must send `same-origin`, or `none` for a request the user
+  typed.
+- A browser without `Sec-Fetch-Site` must send the `Origin` of `site.url`.
+- A request with neither header is not from a browser page, so it passes.
+- The ingest routes do not use the guard: a network server is not a browser.
+
 ## Login rules
 
 - A login is stored in lower case. A login request ignores case and outer spaces.
