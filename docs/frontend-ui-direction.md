@@ -21,7 +21,7 @@ from it.
 | Utilities            | UnoCSS with the Wind4 preset | Tailwind-compatible classes.                     |
 | Shared components    | `vue/src/components/`       | Buttons, fields, tables, dialogs, page parts.    |
 | Overlay behavior     | Vuetify                     | `v-dialog` and `v-menu` only.                    |
-| Fonts                | Google Fonts                | Onest for the UI, JetBrains Mono for code.       |
+| Fonts                | `@fontsource` packages      | Onest for the UI, JetBrains Mono for code.       |
 | State                | Composables in `src/use/`   | No Pinia, no Vuex.                               |
 | HTTP                 | axios, in `src/lib/api.ts`  | One client, base path `/api/v1`.                 |
 
@@ -37,6 +37,8 @@ from it.
   and `--shadow`.
 - The theme keys on the `data-theme` attribute of `<html>`. `vue/src/use/color-theme.ts` sets
   it, keeps the Vuetify theme equal to it, and stores the choice in localStorage.
+- The fonts are hosted with the app: `vue/src/plugins/fonts.ts` loads the latin, latin-ext, and
+  cyrillic subsets. The UI loads no font from another server.
 - The type scale is 13px body text, 12px captions and column headers, 11.5px chips, a 14px page
   title, and a 20px title for the login page and an empty state. A number in a table uses
   tabular figures.
