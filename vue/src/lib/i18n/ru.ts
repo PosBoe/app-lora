@@ -40,6 +40,7 @@ export const ru: Messages = {
     prev: 'Назад',
     next: 'Вперёд',
     range: '{from}–{to} из {total}',
+    found: 'Найдено: {n}',
   },
   adminView: {
     banner: 'Вы просматриваете {name} как администратор — только чтение',
@@ -117,6 +118,7 @@ export const ru: Messages = {
     addGroup: 'Добавить в группу…',
     removeGroup: 'Убрать из группы {name}',
     lastUplink: 'Последний uplink',
+    decoder: 'декодер {name}',
     addTitle: 'Новое устройство',
     editTitle: 'Редактировать устройство',
     edit: 'Редактировать',

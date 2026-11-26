@@ -417,6 +417,7 @@ async function confirmArchive() {
           :total="total"
           :per-page="PER_PAGE"
           spread
+          :found="filtered"
           class="px-5 pb-20 pt-2.5"
         />
       </template>

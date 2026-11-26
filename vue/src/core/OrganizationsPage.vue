@@ -210,7 +210,7 @@ async function confirm() {
             </div>
           </td>
           <td class="font-mono text-caption text-fg2">{{ firstUser(org)?.login }}</td>
-          <td class="whitespace-nowrap">
+          <td class="max-w-[150px] truncate whitespace-nowrap" :title="profileText(firstUser(org))">
             <span v-if="profileText(firstUser(org))" class="text-fg2">
               {{ profileText(firstUser(org)) }}
             </span>

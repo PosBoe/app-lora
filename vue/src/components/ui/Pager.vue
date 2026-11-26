@@ -3,7 +3,8 @@ defineOptions({ name: 'UiPager' })
 
 // UiPager shows the range of a page of a list, "1–50 of 248", with Back and
 // Next. spread puts the range on the left and the buttons on the right.
-const props = defineProps<{ total: number; perPage: number; spread?: boolean }>()
+// found shows the count of a filtered list, "Found: 12", in place of the range.
+const props = defineProps<{ total: number; perPage: number; spread?: boolean; found?: boolean }>()
 
 const page = defineModel<number>('page', { required: true })
 
@@ -20,7 +21,10 @@ const hasNext = computed(() => last.value < props.total)
     class="flex items-center gap-2 text-caption text-fg3"
     :class="spread ? 'justify-between' : ''"
   >
-    <span data-test="pager-range">
+    <span v-if="found && total <= perPage" data-test="pager-range">
+      {{ $t('common.found', { n: numbers.format(total) }) }}
+    </span>
+    <span v-else data-test="pager-range">
       {{
         $t('common.range', {
           from: numbers.format(first),

@@ -41,6 +41,7 @@ export const ro = {
     prev: 'Înapoi',
     next: 'Înainte',
     range: '{from}–{to} din {total}',
+    found: 'Găsite: {n}',
   },
   adminView: {
     banner: 'Vizualizezi {name} ca administrator — doar citire',
@@ -119,6 +120,7 @@ export const ro = {
     addGroup: 'Adaugă în grup…',
     removeGroup: 'Scoate din grupul {name}',
     lastUplink: 'Ultimul uplink',
+    decoder: 'decodor {name}',
     addTitle: 'Dispozitiv nou',
     editTitle: 'Editează dispozitivul',
     edit: 'Editează',

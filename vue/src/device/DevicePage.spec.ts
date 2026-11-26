@@ -25,7 +25,13 @@ describe('DevicePage', () => {
         id: 7,
         dev_eui: '70b3d57ed0001234',
         name: 'Bloc A',
-        device_model: { id: 3, vendor: 'Milesight', model: 'EM300-DI', has_decoder: false },
+        device_model: {
+          id: 3,
+          vendor: 'Milesight',
+          model: 'EM300-DI',
+          has_decoder: false,
+          decoder_name: null,
+        },
         meter_type: 'gas',
         address: null,
         note: null,
@@ -66,7 +72,13 @@ describe('DevicePage', () => {
         id: 7,
         dev_eui: '70b3d57ed0001234',
         name: 'Bloc A',
-        device_model: { id: 3, vendor: 'Milesight', model: 'EM300-DI', has_decoder: false },
+        device_model: {
+          id: 3,
+          vendor: 'Milesight',
+          model: 'EM300-DI',
+          has_decoder: false,
+          decoder_name: null,
+        },
         meter_type: null,
         address: null,
         note: null,
@@ -115,7 +127,13 @@ describe('DevicePage', () => {
         id: 7,
         dev_eui: '70b3d57ed0001234',
         name: 'Bloc A',
-        device_model: { id: 3, vendor: 'Milesight', model: 'EM300-DI', has_decoder: true },
+        device_model: {
+          id: 3,
+          vendor: 'Milesight',
+          model: 'EM300-DI',
+          has_decoder: true,
+          decoder_name: 'Milesight EM300-DI',
+        },
         meter_type: 'water',
         address: null,
         note: null,
@@ -132,6 +150,7 @@ describe('DevicePage', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-test="device-active-alarm"]').text()).toBe('Baterie descărcată')
+    expect(wrapper.get('[data-test="device-decoder"]').text()).toBe('decodor Milesight EM300-DI')
     const deltas = wrapper.findAll('[data-test="daily-delta"]').map((w) => w.text())
     expect(deltas).toEqual(['+250', '—'])
     const bars = wrapper.findAll('[data-test="daily-bar"]').map((w) => w.attributes('title'))

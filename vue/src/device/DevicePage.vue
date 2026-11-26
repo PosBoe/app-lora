@@ -259,6 +259,13 @@ const units = computed(() => ({
       >
         <div class="flex flex-wrap items-center gap-3">
           <h2 class="app-title m-0">{{ $t('devices.sections.pulses') }}</h2>
+          <span
+            v-if="device.device_model.decoder_name"
+            class="text-caption text-fg3"
+            data-test="device-decoder"
+          >
+            {{ $t('devices.decoder', { name: device.device_model.decoder_name }) }}
+          </span>
           <div class="flex-1" />
           <UiSegmented
             v-if="device.device_model.has_decoder"

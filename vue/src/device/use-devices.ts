@@ -10,7 +10,13 @@ export interface Device {
   id: number
   dev_eui: string
   name: string
-  device_model: { id: number; vendor: string; model: string; has_decoder: boolean }
+  device_model: {
+    id: number
+    vendor: string
+    model: string
+    has_decoder: boolean
+    decoder_name: string | null
+  }
   meter_type: MeterType | null
   address: string | null
   note: string | null
