@@ -52,9 +52,12 @@ cookie: a sibling subdomain is the same site for the cookie, but not the same or
 
 - A browser that sets `Sec-Fetch-Site` must send `same-origin`, or `none` for a request the user
   typed.
-- A browser without `Sec-Fetch-Site` must send the `Origin` of `site.url`.
+- A browser without `Sec-Fetch-Site` must send the `Origin` of `site.url`. Both origins are
+  compared in the form of `httpkit.Origin`: lower case, with no default port. `Origin: null`
+  is refused.
 - A request with neither header is not from a browser page, so it passes.
 - The ingest routes do not use the guard: a network server is not a browser.
+- The serve command does not start without `site.url`, because this check needs it.
 
 ## Login rules
 

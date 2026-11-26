@@ -3,6 +3,8 @@ package core
 import (
 	"encoding/json"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"testing"
@@ -10,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/waneock/app-lora/pkg/appconf"
 	"github.com/waneock/app-lora/pkg/httpkit"
 )
 
@@ -139,6 +142,8 @@ func TestGuardRefusesCrossSiteWrites(t *testing.T) {
 		{"another site", http.MethodPost, map[string]string{"Sec-Fetch-Site": "cross-site"}, http.StatusForbidden},
 		{"a sibling subdomain", http.MethodPost, map[string]string{"Sec-Fetch-Site": "same-site"}, http.StatusForbidden},
 		{"an old browser on the site", http.MethodPost, map[string]string{"Origin": "https://lora.test"}, http.StatusNoContent},
+		{"the site with its default port", http.MethodPost, map[string]string{"Origin": "https://LORA.test:443"}, http.StatusNoContent},
+		{"a sandboxed page", http.MethodPost, map[string]string{"Origin": "null"}, http.StatusForbidden},
 		{"an old browser on another site", http.MethodPost, map[string]string{"Origin": "https://evil.test"}, http.StatusForbidden},
 		{"no browser", http.MethodPost, nil, http.StatusNoContent},
 		{"a read from another site", http.MethodGet, map[string]string{"Sec-Fetch-Site": "cross-site"}, http.StatusNoContent},
@@ -156,4 +161,11 @@ func TestGuardRefusesCrossSiteWrites(t *testing.T) {
 			"", map[string]string{"Sec-Fetch-Site": "cross-site"})
 		assert.Equal(t, http.StatusForbidden, rec.Code)
 	})
+}
+
+func TestNewGuardNeedsSiteURL(t *testing.T) {
+	conf, err := appconf.Parse([]byte("pg:\n  dsn: unused\n"))
+	require.NoError(t, err)
+	_, err = newGuard(nil, conf, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	require.ErrorContains(t, err, "site.url")
 }

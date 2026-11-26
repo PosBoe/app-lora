@@ -46,6 +46,11 @@ func TestParse(t *testing.T) {
 		assert.Equal(t, "postgres://env/lora", conf.PG.DSN)
 	})
 
+	t.Run("a site url with no scheme", func(t *testing.T) {
+		_, err := appconf.Parse([]byte("pg:\n  dsn: x\nsite:\n  url: lora.md\n"))
+		require.ErrorContains(t, err, "site.url")
+	})
+
 	t.Run("unknown key", func(t *testing.T) {
 		_, err := appconf.Parse([]byte("pg:\n  dsn: x\nunknown: 1\n"))
 		require.Error(t, err)

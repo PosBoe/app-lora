@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -69,16 +68,20 @@ type cookieSettings struct {
 	ttl    time.Duration
 }
 
-func newGuard(auth *authService, conf *appconf.Config, logger *slog.Logger) *Guard {
+func newGuard(auth *authService, conf *appconf.Config, logger *slog.Logger) (*Guard, error) {
+	origin := httpkit.Origin(conf.Site.URL)
+	if origin == "" {
+		return nil, errors.New("core: site.url is required: the guard checks the Origin of a write against it")
+	}
 	return &Guard{
 		auth: auth,
 		cookie: cookieSettings{
 			secure: strings.HasPrefix(conf.Site.URL, "https://"),
 			ttl:    conf.Auth.SessionTTL,
 		},
-		siteOrigin: originOf(conf.Site.URL),
+		siteOrigin: origin,
 		logger:     logger,
-	}
+	}, nil
 }
 
 // Member returns a handler that lets in only a member of an organization
@@ -195,20 +198,10 @@ func (m *Guard) checkSite(req *http.Request) error {
 		}
 		return errCrossSite
 	}
-	if origin := req.Header.Get("Origin"); origin != "" && origin != m.siteOrigin {
+	if origin := req.Header.Get("Origin"); origin != "" && httpkit.Origin(origin) != m.siteOrigin {
 		return errCrossSite
 	}
 	return nil
-}
-
-// originOf returns the scheme and the host of a URL, or "" for a URL that
-// has none.
-func originOf(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return ""
-	}
-	return u.Scheme + "://" + u.Host
 }
 
 // callerFor checks the access level of the route and returns the caller of

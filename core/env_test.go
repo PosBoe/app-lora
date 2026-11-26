@@ -34,6 +34,8 @@ type testEnv struct {
 	admin *adminService
 	conf  *appconf.Config
 	mux   *http.ServeMux
+	// middleware is the Guard of the routes.
+	middleware *Guard
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -49,12 +51,13 @@ func newTestEnv(t *testing.T) *testEnv {
 
 	auth := newAuthService(pool, pw, clk, conf)
 	admin := newAdminService(pool, pw, clk, fixedCounts{})
-	middleware := newGuard(auth, conf, logger)
+	middleware, err := newGuard(auth, conf, logger)
+	require.NoError(t, err)
 	mux := http.NewServeMux()
 	registerAuthHandler(mux, newAuthHandler(auth, middleware))
 	registerAdminHandler(mux, newAdminHandler(admin, middleware))
 
-	return &testEnv{pool: pool, clock: clk, auth: auth, admin: admin, conf: conf, mux: mux}
+	return &testEnv{pool: pool, clock: clk, auth: auth, admin: admin, conf: conf, mux: mux, middleware: middleware}
 }
 
 // uniqueLogin returns a login no other test run uses.
@@ -158,8 +161,7 @@ func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
 
 // guard returns the Guard of the environment, for the member route tests.
 func (e *testEnv) guard() *Guard {
-	conf := e.conf
-	return newGuard(e.auth, conf, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	return e.middleware
 }
 
 // fixedCounts is a DeviceStats with set device counts and no uplinks. The
