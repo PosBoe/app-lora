@@ -170,8 +170,8 @@ func TestListDevices(t *testing.T) {
 // names returns the device names of a list answer, in order.
 func names(r listResponse) []string {
 	out := make([]string, len(r.Devices))
-	for i, d := range r.Devices {
-		out[i] = d.Name
+	for i := range r.Devices {
+		out[i] = r.Devices[i].Name
 	}
 	return out
 }
