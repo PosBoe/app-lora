@@ -16,4 +16,5 @@ export type InputAttrs = { autocomplete?: string } & Pick<
   | 'disabled'
   | 'readonly'
   | 'required'
+  | 'aria-describedby'
 >

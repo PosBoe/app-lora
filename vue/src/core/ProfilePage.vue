@@ -111,6 +111,11 @@ async function saveProfile() {
 const current = shallowRef('')
 const next = shallowRef('')
 const passwordError = shallowRef('')
+
+// The name and the password errors sit under two fields each, so the
+// fields name them by id.
+const nameErrorId = useId()
+const passwordErrorId = useId()
 const changing = shallowRef(false)
 
 async function savePassword() {
@@ -168,6 +173,7 @@ async function savePassword() {
                 v-model="firstName"
                 autocomplete="given-name"
                 :error="!!errors.name"
+                :aria-describedby="errors.name ? nameErrorId : undefined"
                 data-test="first-name-input"
               />
             </UiField>
@@ -176,11 +182,17 @@ async function savePassword() {
                 v-model="lastName"
                 autocomplete="family-name"
                 :error="!!errors.name"
+                :aria-describedby="errors.name ? nameErrorId : undefined"
                 data-test="last-name-input"
               />
             </UiField>
           </div>
-          <span v-if="errors.name" class="text-caption text-red" data-test="field-error">
+          <span
+            v-if="errors.name"
+            :id="nameErrorId"
+            class="text-caption text-red"
+            data-test="field-error"
+          >
             {{ errors.name }}
           </span>
         </div>
@@ -244,6 +256,7 @@ async function savePassword() {
                 type="password"
                 autocomplete="current-password"
                 :error="!!passwordError"
+                :aria-describedby="passwordError ? passwordErrorId : undefined"
                 data-test="current-password-input"
               />
             </UiField>
@@ -253,11 +266,17 @@ async function savePassword() {
                 type="password"
                 autocomplete="new-password"
                 :error="!!passwordError"
+                :aria-describedby="passwordError ? passwordErrorId : undefined"
                 data-test="new-password-input"
               />
             </UiField>
           </div>
-          <span v-if="passwordError" class="text-caption text-red" data-test="password-error">
+          <span
+            v-if="passwordError"
+            :id="passwordErrorId"
+            class="text-caption text-red"
+            data-test="password-error"
+          >
             {{ passwordError }}
           </span>
         </div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { InputAttrs } from '@/lib/dom'
+import { FIELD_CONTEXT } from '@/lib/field'
 
 defineOptions({ name: 'UiInput', inheritAttrs: false })
 
@@ -25,6 +26,14 @@ const props = withDefaults(
 
 const value = defineModel<string>({ default: '' })
 
+const attrs = useAttrs()
+const field = inject(FIELD_CONTEXT, undefined)
+
+// describedBy names the error of the field, unless the caller names one.
+const describedBy = computed(
+  () => (attrs['aria-describedby'] as string | undefined) ?? field?.value.errorId,
+)
+
 const SIZES = { sm: 'h-7', md: 'h-8', lg: 'h-[34px]' }
 
 const frame = computed(() => [
@@ -46,6 +55,8 @@ const frame = computed(() => [
     <input
       v-bind="{ ...$attrs, class: undefined }"
       v-model="value"
+      :aria-describedby="describedBy"
+      :aria-invalid="error || undefined"
       class="h-full w-full min-w-0 border-none bg-transparent px-2.5 text-fg outline-none placeholder:text-fg3"
       :class="mono ? 'font-mono text-note' : 'font-sans text-body'"
     />

@@ -55,6 +55,10 @@ from it.
 - A dialog closes on an overlay click and on Esc. A dialog that shows a secret one time closes
   only from its button.
 - A chart is plain SVG and HTML with token colors, so it follows the theme with no code.
+- The controls keep the keyboard and screen reader contracts: `UiDialog` takes its name from its
+  title, `UiSegmented` follows the radio group pattern (Tab reaches the chosen option, the arrows
+  choose), and `UiField` names its error on the control inside it (`aria-describedby`,
+  `aria-invalid`).
 - A repeated pattern with a name and props is a component in `vue/src/components/`. A shortcut
   is only for a shell that has no props.
 

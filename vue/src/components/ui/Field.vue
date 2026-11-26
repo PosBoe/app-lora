@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { FIELD_CONTEXT } from '@/lib/field'
+
 defineOptions({ name: 'UiField' })
 
 // UiField puts a label over a control and an error under it. A hint follows
-// the label in the quietest ink, after a dot.
-defineProps<{
+// the label in the quietest ink, after a dot. The control inside reads the
+// id of the error through FIELD_CONTEXT.
+const props = defineProps<{
   label: string
   hint?: string
   error?: string
@@ -11,6 +14,12 @@ defineProps<{
   // segmented control.
   tag?: 'label' | 'div'
 }>()
+
+const errorId = useId()
+provide(
+  FIELD_CONTEXT,
+  computed(() => ({ errorId: props.error ? errorId : undefined })),
+)
 </script>
 
 <template>
@@ -19,6 +28,8 @@ defineProps<{
       {{ label }}<span v-if="hint" class="text-fg3"> · {{ hint }}</span>
     </span>
     <slot />
-    <span v-if="error" class="text-caption text-red" data-test="field-error">{{ error }}</span>
+    <span v-if="error" :id="errorId" class="text-caption text-red" data-test="field-error">
+      {{ error }}
+    </span>
   </component>
 </template>

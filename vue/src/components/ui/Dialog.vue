@@ -5,7 +5,7 @@ defineOptions({ name: 'UiDialog', inheritAttrs: false })
 // on the right. A click on the overlay and Esc close it. A persistent dialog,
 // such as one that shows a secret one time, closes only from its own button.
 // With `form`, the window is a <form> and emits `submit`.
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title?: string
     maxWidth?: number
@@ -22,6 +22,17 @@ withDefaults(
 const open = defineModel<boolean>({ required: true })
 
 const emit = defineEmits<{ submit: [] }>()
+
+// The title names the dialog for a screen reader. v-dialog puts the
+// attribute on the element with role="dialog".
+const titleId = useId()
+const labelAttrs = computed(() => {
+  const attrs: Record<string, string> = {}
+  if (props.title) {
+    attrs['aria-labelledby'] = titleId
+  }
+  return attrs
+})
 </script>
 
 <template>
@@ -30,6 +41,7 @@ const emit = defineEmits<{ submit: [] }>()
     :max-width="maxWidth"
     :persistent="persistent"
     content-class="ui-dialog"
+    v-bind="labelAttrs"
     :style="{ '--ui-dialog-top': `${top}vh` }"
   >
     <component
@@ -43,7 +55,7 @@ const emit = defineEmits<{ submit: [] }>()
         class="flex items-center justify-between gap-3 px-[18px] text-title font-semibold"
         :class="divided ? 'border-b border-b-solid border-line py-3.5' : 'pb-3 pt-4'"
       >
-        <span>{{ title }}</span>
+        <span :id="titleId">{{ title }}</span>
         <button
           v-if="divided && !persistent"
           type="button"
