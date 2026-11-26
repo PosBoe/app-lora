@@ -8,7 +8,12 @@
 // biome-ignore lint: disable
 export {}
 declare global {
+  const ADMIN_VIEW_HEADER: typeof import('./use/admin-view').ADMIN_VIEW_HEADER
+  const ADMIN_VIEW_STORAGE_KEY: typeof import('./use/admin-view').ADMIN_VIEW_STORAGE_KEY
+  const COLOR_THEME_STORAGE_KEY: typeof import('./use/color-theme').COLOR_THEME_STORAGE_KEY
+  const DEFAULT_COLOR_THEME: typeof import('./use/color-theme').DEFAULT_COLOR_THEME
   const EffectScope: typeof import('vue').EffectScope
+  const TOAST_MS: typeof import('./use/toast').TOAST_MS
   const asyncComputed: typeof import('@vueuse/core').asyncComputed
   const autoResetRef: typeof import('@vueuse/core').autoResetRef
   const computed: typeof import('vue').computed
@@ -42,6 +47,7 @@ declare global {
   const getCurrentWatcher: typeof import('vue').getCurrentWatcher
   const h: typeof import('vue').h
   const ignorableWatch: typeof import('@vueuse/core').ignorableWatch
+  const initialColorTheme: typeof import('./use/color-theme').initialColorTheme
   const inject: typeof import('vue').inject
   const injectLocal: typeof import('@vueuse/core').injectLocal
   const isDefined: typeof import('@vueuse/core').isDefined
@@ -115,6 +121,7 @@ declare global {
   const unrefElement: typeof import('@vueuse/core').unrefElement
   const until: typeof import('@vueuse/core').until
   const useActiveElement: typeof import('@vueuse/core').useActiveElement
+  const useAdminView: typeof import('./use/admin-view').useAdminView
   const useAnimate: typeof import('@vueuse/core').useAnimate
   const useArrayDifference: typeof import('@vueuse/core').useArrayDifference
   const useArrayEvery: typeof import('@vueuse/core').useArrayEvery
@@ -142,6 +149,7 @@ declare global {
   const useClipboardItems: typeof import('@vueuse/core').useClipboardItems
   const useCloned: typeof import('@vueuse/core').useCloned
   const useColorMode: typeof import('@vueuse/core').useColorMode
+  const useColorTheme: typeof import('./use/color-theme').useColorTheme
   const useConfirmDialog: typeof import('@vueuse/core').useConfirmDialog
   const useCountdown: typeof import('@vueuse/core').useCountdown
   const useCounter: typeof import('@vueuse/core').useCounter
@@ -273,6 +281,7 @@ declare global {
   const useTitle: typeof import('@vueuse/core').useTitle
   const useToNumber: typeof import('@vueuse/core').useToNumber
   const useToString: typeof import('@vueuse/core').useToString
+  const useToast: typeof import('./use/toast').useToast
   const useToggle: typeof import('@vueuse/core').useToggle
   const useTransition: typeof import('@vueuse/core').useTransition
   const useUrlSearchParams: typeof import('@vueuse/core').useUrlSearchParams
@@ -312,10 +321,13 @@ declare global {
   export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, ShallowRef, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
   // @ts-ignore
+  export type { ViewedOrganization } from './use/admin-view'
+  import('./use/admin-view')
+  // @ts-ignore
   export type { Health } from './use/health'
   import('./use/health')
   // @ts-ignore
-  export type { Me } from './use/session'
+  export type { Me, Profile, ProfileInput } from './use/session'
   import('./use/session')
 }
 
@@ -324,7 +336,12 @@ import { UnwrapRef } from 'vue'
 declare module 'vue' {
   interface GlobalComponents {}
   interface ComponentCustomProperties {
+    readonly ADMIN_VIEW_HEADER: UnwrapRef<typeof import('./use/admin-view')['ADMIN_VIEW_HEADER']>
+    readonly ADMIN_VIEW_STORAGE_KEY: UnwrapRef<typeof import('./use/admin-view')['ADMIN_VIEW_STORAGE_KEY']>
+    readonly COLOR_THEME_STORAGE_KEY: UnwrapRef<typeof import('./use/color-theme')['COLOR_THEME_STORAGE_KEY']>
+    readonly DEFAULT_COLOR_THEME: UnwrapRef<typeof import('./use/color-theme')['DEFAULT_COLOR_THEME']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
+    readonly TOAST_MS: UnwrapRef<typeof import('./use/toast')['TOAST_MS']>
     readonly asyncComputed: UnwrapRef<typeof import('@vueuse/core')['asyncComputed']>
     readonly autoResetRef: UnwrapRef<typeof import('@vueuse/core')['autoResetRef']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
@@ -358,6 +375,7 @@ declare module 'vue' {
     readonly getCurrentWatcher: UnwrapRef<typeof import('vue')['getCurrentWatcher']>
     readonly h: UnwrapRef<typeof import('vue')['h']>
     readonly ignorableWatch: UnwrapRef<typeof import('@vueuse/core')['ignorableWatch']>
+    readonly initialColorTheme: UnwrapRef<typeof import('./use/color-theme')['initialColorTheme']>
     readonly inject: UnwrapRef<typeof import('vue')['inject']>
     readonly injectLocal: UnwrapRef<typeof import('@vueuse/core')['injectLocal']>
     readonly isDefined: UnwrapRef<typeof import('@vueuse/core')['isDefined']>
@@ -431,6 +449,7 @@ declare module 'vue' {
     readonly unrefElement: UnwrapRef<typeof import('@vueuse/core')['unrefElement']>
     readonly until: UnwrapRef<typeof import('@vueuse/core')['until']>
     readonly useActiveElement: UnwrapRef<typeof import('@vueuse/core')['useActiveElement']>
+    readonly useAdminView: UnwrapRef<typeof import('./use/admin-view')['useAdminView']>
     readonly useAnimate: UnwrapRef<typeof import('@vueuse/core')['useAnimate']>
     readonly useArrayDifference: UnwrapRef<typeof import('@vueuse/core')['useArrayDifference']>
     readonly useArrayEvery: UnwrapRef<typeof import('@vueuse/core')['useArrayEvery']>
@@ -458,6 +477,7 @@ declare module 'vue' {
     readonly useClipboardItems: UnwrapRef<typeof import('@vueuse/core')['useClipboardItems']>
     readonly useCloned: UnwrapRef<typeof import('@vueuse/core')['useCloned']>
     readonly useColorMode: UnwrapRef<typeof import('@vueuse/core')['useColorMode']>
+    readonly useColorTheme: UnwrapRef<typeof import('./use/color-theme')['useColorTheme']>
     readonly useConfirmDialog: UnwrapRef<typeof import('@vueuse/core')['useConfirmDialog']>
     readonly useCountdown: UnwrapRef<typeof import('@vueuse/core')['useCountdown']>
     readonly useCounter: UnwrapRef<typeof import('@vueuse/core')['useCounter']>
@@ -589,6 +609,7 @@ declare module 'vue' {
     readonly useTitle: UnwrapRef<typeof import('@vueuse/core')['useTitle']>
     readonly useToNumber: UnwrapRef<typeof import('@vueuse/core')['useToNumber']>
     readonly useToString: UnwrapRef<typeof import('@vueuse/core')['useToString']>
+    readonly useToast: UnwrapRef<typeof import('./use/toast')['useToast']>
     readonly useToggle: UnwrapRef<typeof import('@vueuse/core')['useToggle']>
     readonly useTransition: UnwrapRef<typeof import('@vueuse/core')['useTransition']>
     readonly useUrlSearchParams: UnwrapRef<typeof import('@vueuse/core')['useUrlSearchParams']>

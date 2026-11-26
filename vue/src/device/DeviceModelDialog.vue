@@ -4,6 +4,7 @@
 const props = defineProps<{
   title: string
   initial?: { vendor: string; model: string }
+  submitText?: string
   loading?: boolean
   error?: string
 }>()
@@ -34,44 +35,39 @@ function submit() {
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="420">
-    <form class="app-card" data-test="model-dialog" @submit.prevent="submit">
-      <div class="app-card-header">{{ title }}</div>
-      <div class="flex flex-col gap-4 p-4">
-        <v-text-field
-          v-model="vendor"
-          :label="$t('models.vendor')"
-          :placeholder="$t('models.vendorExample')"
-          autofocus
-          density="compact"
-          variant="outlined"
-          hide-details
-          data-test="model-vendor-input"
-        />
-        <v-text-field
-          v-model="model"
-          :label="$t('models.model')"
-          :placeholder="$t('models.modelExample')"
-          density="compact"
-          variant="outlined"
-          hide-details
-          data-test="model-name-input"
-        />
-        <p v-if="error" class="text-error" data-test="model-error">{{ error }}</p>
-      </div>
-      <div class="app-card-actions pt-0">
-        <v-btn variant="text" @click="open = false">{{ $t('common.cancel') }}</v-btn>
-        <v-btn
-          type="submit"
-          variant="flat"
-          color="primary"
-          :loading="loading"
-          :disabled="!vendor.trim() || !model.trim()"
-          data-test="model-submit"
-        >
-          {{ $t('common.save') }}
-        </v-btn>
-      </div>
-    </form>
-  </v-dialog>
+  <UiDialog v-model="open" :title="title" form data-test="model-dialog" @submit="submit">
+    <UiField :label="$t('models.vendor')">
+      <UiInput
+        v-model="vendor"
+        inset
+        :placeholder="$t('models.vendorExample')"
+        autofocus
+        data-test="model-vendor-input"
+      />
+    </UiField>
+    <UiField :label="$t('models.model')">
+      <UiInput
+        v-model="model"
+        inset
+        :placeholder="$t('models.modelExample')"
+        data-test="model-name-input"
+      />
+    </UiField>
+    <p v-if="error" class="m-0 text-note text-red" data-test="model-error">{{ error }}</p>
+    <template #actions>
+      <UiButton variant="outline" size="lg" @click="open = false">
+        {{ $t('common.cancel') }}
+      </UiButton>
+      <UiButton
+        type="submit"
+        variant="primary"
+        size="lg"
+        :loading="loading"
+        :disabled="!vendor.trim() || !model.trim()"
+        data-test="model-submit"
+      >
+        {{ submitText ?? $t('common.save') }}
+      </UiButton>
+    </template>
+  </UiDialog>
 </template>

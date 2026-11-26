@@ -71,7 +71,7 @@ describe('DeviceDialog', () => {
 
     expect(post).toHaveBeenCalled()
     expect(byTest('device-error')?.textContent).toBe(
-      'Un device arhivat are acest DevEUI. Îl poți restaura.',
+      'Un dispozitiv arhivat are acest DevEUI. Îl poți restaura.',
     )
     byTest('device-restore-archived')!.click()
     await flushPromises()

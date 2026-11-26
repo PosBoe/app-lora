@@ -20,7 +20,7 @@ const name = shallowRef('')
 const kind = shallowRef<IntegrationKind>('chirpstack')
 
 const kindItems = computed(() =>
-  INTEGRATION_KINDS.map((k) => ({ title: t(`integrations.kinds.${k}`), value: k })),
+  INTEGRATION_KINDS.map((k) => ({ value: k, label: t(`integrations.kindShort.${k}`) })),
 )
 
 watch(
@@ -42,45 +42,48 @@ function submit() {
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="440">
-    <form class="app-card" data-test="integration-dialog" @submit.prevent="submit">
-      <div class="app-card-header">{{ title }}</div>
-      <div class="flex flex-col gap-4 p-4">
-        <v-text-field
-          v-model="name"
-          :label="$t('integrations.name')"
-          :placeholder="$t('integrations.nameExample')"
-          autofocus
-          density="compact"
-          variant="outlined"
-          hide-details
-          data-test="integration-name-input"
-        />
-        <v-select
-          v-if="initialName === undefined"
-          v-model="kind"
-          :items="kindItems"
-          :label="$t('integrations.kind')"
-          density="compact"
-          variant="outlined"
-          hide-details
-          data-test="integration-kind-select"
-        />
-        <p v-if="error" class="text-error" data-test="integration-error">{{ error }}</p>
-      </div>
-      <div class="app-card-actions pt-0">
-        <v-btn variant="text" @click="open = false">{{ $t('common.cancel') }}</v-btn>
-        <v-btn
-          type="submit"
-          variant="flat"
-          color="primary"
-          :loading="loading"
-          :disabled="!name.trim()"
-          data-test="integration-submit"
-        >
-          {{ $t('common.save') }}
-        </v-btn>
-      </div>
-    </form>
-  </v-dialog>
+  <UiDialog
+    v-model="open"
+    :title="title"
+    :max-width="440"
+    form
+    data-test="integration-dialog"
+    @submit="submit"
+  >
+    <UiField :label="$t('integrations.name')">
+      <UiInput
+        v-model="name"
+        inset
+        :placeholder="$t('integrations.nameExample')"
+        autofocus
+        data-test="integration-name-input"
+      />
+    </UiField>
+    <UiField v-if="initialName === undefined" :label="$t('integrations.kind')" tag="div">
+      <UiSegmented
+        v-model="kind"
+        :options="kindItems"
+        class="h-[30px]! self-start"
+        size="lg"
+        test-prefix="integration-kind"
+        data-test="integration-kind-select"
+      />
+    </UiField>
+    <p v-if="error" class="m-0 text-note text-red" data-test="integration-error">{{ error }}</p>
+    <template #actions>
+      <UiButton variant="outline" size="lg" @click="open = false">
+        {{ $t('common.cancel') }}
+      </UiButton>
+      <UiButton
+        type="submit"
+        variant="primary"
+        size="lg"
+        :loading="loading"
+        :disabled="!name.trim()"
+        data-test="integration-submit"
+      >
+        {{ initialName === undefined ? $t('common.create') : $t('common.save') }}
+      </UiButton>
+    </template>
+  </UiDialog>
 </template>

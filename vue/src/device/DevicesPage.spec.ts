@@ -63,7 +63,7 @@ describe('DevicesPage', () => {
     expect(wrapper.text()).toContain('70B3D57ED0001234')
     expect(wrapper.text()).toContain('Milesight EM300-DI')
     expect(wrapper.text()).toContain('Apă')
-    expect(wrapper.get('[data-test="devices-total"]').text()).toBe('(1)')
+    expect(wrapper.get('[data-test="page-count"]').text()).toBe('1')
   })
 
   it('shows the empty state for an organization with no device', async () => {
@@ -110,12 +110,12 @@ describe('DevicesPage', () => {
     const wrapper = mountApp(DevicesPage, { attachTo: document.body })
     await flushPromises()
 
-    expect(wrapper.get('[data-test="unmatched-summary"]').text()).toContain('1 DevEUI-uri')
+    expect(wrapper.get('[data-test="unmatched-summary"]').text()).toContain('1 DevEUI trimit date')
     await wrapper.get('[data-test="unmatched-toggle"]').trigger('click')
     await wrapper.get('[data-test="unmatched-add-70b3d57ed0009999"]').trigger('click')
     await flushPromises()
 
-    const input = document.body.querySelector<HTMLInputElement>('[data-test="dev-eui-input"] input')
+    const input = document.body.querySelector<HTMLInputElement>('[data-test="dev-eui-input"]')
     expect(input?.value).toBe('70B3D57ED0009999')
     wrapper.unmount()
     document.body.innerHTML = ''

@@ -37,22 +37,30 @@ reasons behind the rules below.
 - Use Tailwind CSS utility classes via UnoCSS with the Wind4 preset for new markup.
   `$utilities: false` in `src/styles/settings.scss` turns off Vuetify's utility layer, so a
   Vuetify layout, spacing, or typography class produces no CSS. It fails silently: the class stays
-  in the markup and styles nothing. Keep Vuetify components and props for component behavior.
+  in the markup and styles nothing.
 - **A colour is a token.** `src/lib/tokens.ts` is the one place a value of the look is written.
-  It feeds the Vuetify theme (`src/plugins/vuetify.ts`) and the UnoCSS theme and CSS variables
-  (`uno.config.ts`). Never write a `dark:` pair in markup for a colour that changes with the theme.
-- **Ink is one of these roles: `text-strong`, `text-body`, `text-muted`, `text-faint`**, from
-  loudest to quietest. Do not write a palette step such as `text-slate-500` for text.
-- Grounds are `bg-background`, `bg-surface`, `bg-surface-hover`; a quiet border is
-  `border-subtle`. Intent colours are `primary`, `success`, `warning`, `error`, `info`.
-- Do not use `v-card`, `v-card-title`, `v-card-text`, or `v-card-actions` for new shells. Use a
-  `div` with the `app-card` shortcut. Title bar: `app-card-header`; body: `p-4`; actions:
-  `app-card-actions`. The shortcuts live in `uno.config.ts`.
+  It feeds the CSS variables and the UnoCSS theme (`uno.config.ts`) and the Vuetify theme
+  (`src/plugins/vuetify.ts`). Never write a literal colour in a component, and never write a
+  `dark:` pair in markup.
+- A token name is its CSS variable and its utility: `--fg2` is `text-fg2`, `--line2` is
+  `border-line2`, `--acc-bg` is `bg-acc-bg`. Grounds are `bg`, `bg2`, `bg3`; lines are `line`
+  and `line2`; ink is `fg`, `fg2`, `fg3`, from loudest to quietest; the accent is `acc`,
+  `acc-fg`, `acc-bg`, `acc-on`; intent is `red`, `green`, `amber` with a `-bg` tint. The token
+  names replace the palette names, so `text-red-500` produces no CSS.
+- Type sizes are `text-chip`, `text-caption`, `text-note`, `text-body`, `text-title`, and
+  `text-display`. A DevEUI, a payload, a URL, a login, and a secret use `font-mono`.
+- Build a page from the shared components: `PageHeader`, `PageBanner`, `PageEmpty`, `UiButton`,
+  `UiInput`, `UiSelect`, `UiField`, `UiSegmented`, `UiFilterPill`, `UiChip`, `UiTable`,
+  `UiDialog`, `ConfirmDialog`. When a component exists for a control, do not style a raw element
+  in its place.
+- Use Vuetify only for overlay behavior: `v-dialog` inside `UiDialog`, and `v-menu`. Do not use
+  `v-card`, `v-btn`, Vuetify form fields, or `v-data-table`.
 - Do not use `v-row`, `v-col`, or `v-spacer`. Use flex and grid utilities: a row is
   `flex flex-wrap gap-6`, a growing column `flex-1 min-w-0`, a grid `grid grid-cols-12 gap-6`.
   Never use fractional `w-*` utilities inside a flex row with a gap; use a grid and `col-span-*`.
 - A repeated pattern with a name and props is a component in `src/components/`, not a new
   shortcut.
+- In the admin view, `useAdminView().readOnly` is true. Hide every control that changes data.
 
 ## Tests
 

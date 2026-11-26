@@ -1,6 +1,47 @@
 // Global styles. Keep this file small: a style that belongs to one component
-// goes in that component's <style> block.
+// goes in that component's <style> block. Every value is a token variable
+// from src/lib/tokens.ts.
 html,
 body {
   margin: 0;
+  padding: 0;
+}
+
+body,
+.v-application {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Onest', system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+// Vuetify sets its own font on these; the app uses one face.
+.v-application,
+.v-overlay-container {
+  font-family: 'Onest', system-ui, sans-serif;
+  letter-spacing: normal;
+}
+
+// The base layer is the lowest, so a utility class on a link wins.
+@layer uno-base {
+  a {
+    color: var(--acc-fg);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  ::selection {
+    background: var(--acc-bg);
+  }
+}
+
+// The overlay behind a dialog.
+.v-overlay__scrim {
+  background: var(--scrim) !important;
+  opacity: 1 !important;
 }

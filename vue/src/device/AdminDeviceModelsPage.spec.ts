@@ -46,12 +46,12 @@ describe('AdminDeviceModelsPage', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Apă Canal')
-    wrapper.findComponent({ name: 'VSelect' }).vm.$emit('update:modelValue', 'milesight_em300_di')
+    await wrapper.get('[data-test="decoder-select-3"]').setValue('0')
     await flushPromises()
 
     expect(put).toHaveBeenCalledWith('/admin/device-models/3/decoder', {
       decoder: 'milesight_em300_di',
     })
-    expect(wrapper.get('[data-test="decoding-3"]').text()).toBe('se decodează 40 uplink-uri…')
+    expect(wrapper.get('[data-test="decoding-3"]').text()).toBe('se decodează 40 de uplink-uri…')
   })
 })

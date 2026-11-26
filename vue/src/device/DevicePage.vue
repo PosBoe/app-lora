@@ -5,6 +5,7 @@ import DailyPulseChart from './DailyPulseChart.vue'
 import DeviceDialog from './DeviceDialog.vue'
 import PulseLineChart from './PulseLineChart.vue'
 import {
+  dayDate,
   fetchAlarms,
   fetchPulses,
   formatDuration,
@@ -26,8 +27,9 @@ import {
 const route = useRoute()
 const { t } = useI18n()
 const { language } = useLanguage()
+const { readOnly } = useAdminView()
+const toast = useToast()
 const errorMessage = useErrorMessage()
-const { copy, copied } = useClipboard({ legacy: true })
 
 const device = shallowRef<Device>()
 const loading = shallowRef(false)
@@ -60,15 +62,10 @@ const uplinkPage = shallowRef(1)
 
 watch([id, uplinkPage], ([deviceId, page]) => loadUplinks(deviceId, page), { immediate: true })
 
-const uplinkHeaders = computed(() => [
-  { title: t('uplinks.time'), key: 'received_at', sortable: false },
-  { title: t('uplinks.fCnt'), key: 'f_cnt', sortable: false, align: 'end' as const },
-  { title: t('uplinks.payload'), key: 'payload_hex', sortable: false },
-])
-
 const editOpen = shallowRef(false)
 const busy = shallowRef(false)
 const actionError = shallowRef('')
+const archiveOpen = shallowRef(false)
 
 async function setArchived(archived: boolean) {
   busy.value = true
@@ -79,6 +76,8 @@ async function setArchived(archived: boolean) {
     } else {
       await restoreDevice(id.value)
     }
+    archiveOpen.value = false
+    toast.show(archived ? t('devices.archived') : t('devices.restored'))
     await reload()
   } catch (err) {
     actionError.value = errorMessage(err)
@@ -87,9 +86,17 @@ async function setArchived(archived: boolean) {
   }
 }
 
+function onSaved() {
+  toast.show(t('devices.saved'))
+  void reload()
+}
+
 //------------------------------------------------------------------------------
 
 const range = shallowRef<PulseRange>(30)
+const rangeItems = computed(() =>
+  PULSE_RANGES.map((r) => ({ value: r, label: t('pulses.range', { n: r }) })),
+)
 const pulses = shallowRef<PulseData>()
 const pulsesError = shallowRef<unknown>()
 
@@ -132,267 +139,293 @@ watch(
 // dailyRows lists the days newest first for the table.
 const dailyRows = computed(() => [...(pulses.value?.days ?? [])].reverse())
 
-const alarmHeaders = computed(() => [
-  { title: t('alarms.kind'), key: 'kind', sortable: false },
-  { title: t('alarms.raised'), key: 'raised_at', sortable: false },
-  { title: t('alarms.cleared'), key: 'cleared_at', sortable: false },
-  { title: t('alarms.duration'), key: 'duration', sortable: false, align: 'end' as const },
-])
-
 const numbers = computed(() => new Intl.NumberFormat(language.value === 'ru' ? 'ru-MD' : 'ro-MD'))
+
+const units = computed(() => ({
+  minutes: (n: number) => t('duration.minutes', { n }),
+  hours: (n: number) => t('duration.hours', { n }),
+  days: (n: number) => t('duration.days', { n }),
+}))
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-5xl flex-col gap-6 p-6">
-    <router-link :to="{ name: 'Home' }" class="app-link text-sm" data-test="back-to-devices">
-      ← {{ $t('devices.title') }}
-    </router-link>
-
-    <v-progress-linear v-if="loading && !device" indeterminate color="primary" />
-    <p v-else-if="error" class="text-error" data-test="device-load-error">
+  <div class="flex flex-col">
+    <div v-if="loading && !device" class="h-0.5 overflow-hidden bg-bg3">
+      <div class="h-full w-1/3 animate-pulse bg-acc" />
+    </div>
+    <p v-else-if="error" class="m-0 px-5 py-4 text-red" data-test="device-load-error">
       {{ errorMessage(error) }}
     </p>
 
     <template v-else-if="device">
-      <div
-        v-if="device.archived_at"
-        class="app-card flex items-center justify-between gap-4 p-4"
-        data-test="archived-banner"
-      >
-        <span class="text-warning">{{ $t('devices.archivedBanner') }}</span>
-        <v-btn
-          size="small"
-          variant="tonal"
-          color="primary"
+      <PageBanner v-if="device.archived_at" tone="neutral" data-test="archived-banner">
+        <template #text>{{ $t('devices.archivedBanner') }}</template>
+        <UiButton
+          v-if="!readOnly"
+          size="sm"
+          class="bg-bg!"
           :loading="busy"
           data-test="device-restore"
           @click="setArchived(false)"
         >
           {{ $t('devices.restore') }}
-        </v-btn>
-      </div>
+        </UiButton>
+      </PageBanner>
 
-      <div class="app-card">
-        <div class="app-card-header flex items-center justify-between gap-4">
-          <span class="flex flex-wrap items-center gap-2">
-            <span data-test="device-title">{{ device.name }}</span>
-            <v-chip
-              v-for="kind in device.active_alarms"
-              :key="kind"
-              size="x-small"
-              color="error"
-              variant="flat"
-              prepend-icon="mdi-alert"
-              data-test="device-active-alarm"
-            >
-              {{ $t(`alarmKinds.${kind}`) }}
-            </v-chip>
-          </span>
-          <div class="flex gap-2">
-            <v-btn size="small" variant="text" prepend-icon="mdi-pencil" @click="editOpen = true">
-              {{ $t('devices.edit') }}
-            </v-btn>
-            <v-btn
-              v-if="!device.archived_at"
-              size="small"
-              variant="text"
-              prepend-icon="mdi-archive-outline"
-              :loading="busy"
-              data-test="device-archive"
-              @click="setArchived(true)"
-            >
-              {{ $t('devices.archive') }}
-            </v-btn>
+      <PageHeader
+        :title="device.name"
+        :crumbs="[{ label: $t('devices.title'), to: { name: 'Home' } }]"
+      >
+        <template #title>
+          <UiChip
+            v-for="kind in device.active_alarms"
+            :key="kind"
+            tone="red"
+            data-test="device-active-alarm"
+          >
+            {{ $t(`alarmKinds.${kind}`) }}
+          </UiChip>
+        </template>
+        <template v-if="!device.archived_at && !readOnly">
+          <UiButton data-test="device-edit" @click="editOpen = true">
+            {{ $t('devices.edit') }}
+          </UiButton>
+          <UiButton
+            variant="outline"
+            class="font-medium text-fg2! hover:text-fg!"
+            data-test="device-archive"
+            @click="((actionError = ''), (archiveOpen = true))"
+          >
+            {{ $t('devices.archive') }}
+          </UiButton>
+        </template>
+      </PageHeader>
+
+      <div
+        class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-6 gap-y-4 border-b border-b-solid border-line p-5"
+      >
+        <div>
+          <div class="text-caption text-fg3">{{ $t('devices.devEui') }}</div>
+          <div class="mt-[3px] flex items-center gap-1.5">
+            <span class="font-mono text-note" data-test="device-dev-eui">
+              {{ displayDevEUI(device.dev_eui) }}
+            </span>
+            <UiCopyButton :value="displayDevEUI(device.dev_eui)" />
           </div>
         </div>
-        <dl class="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-2 p-4 text-body">
-          <dt class="text-muted">{{ $t('devices.devEui') }}</dt>
-          <dd class="flex items-center gap-2">
-            <span class="font-mono" data-test="device-dev-eui">{{
-              displayDevEUI(device.dev_eui)
-            }}</span>
-            <v-btn
-              size="x-small"
-              variant="text"
-              :icon="copied ? 'mdi-check' : 'mdi-content-copy'"
-              @click="copy(displayDevEUI(device.dev_eui))"
-            />
-          </dd>
-          <dt class="text-muted">{{ $t('devices.lastUplink') }}</dt>
-          <dd data-test="device-last-uplink">
+        <div>
+          <div class="text-caption text-fg3">{{ $t('devices.lastUplink') }}</div>
+          <div class="mt-[3px]" data-test="device-last-uplink">
             {{ device.last_uplink_at ? formatDateTime(device.last_uplink_at, language) : '—' }}
-          </dd>
-          <dt class="text-muted">{{ $t('devices.model') }}</dt>
-          <dd data-test="device-model">{{ modelLabel(device.device_model) }}</dd>
-          <dt class="text-muted">{{ $t('devices.meterType') }}</dt>
-          <dd>{{ device.meter_type ? $t(`meterTypes.${device.meter_type}`) : '—' }}</dd>
-          <dt class="text-muted">{{ $t('devices.address') }}</dt>
-          <dd>{{ device.address ?? '—' }}</dd>
-          <dt class="text-muted">{{ $t('devices.groups') }}</dt>
-          <dd class="flex flex-wrap gap-1" data-test="device-groups">
-            <v-chip
+          </div>
+        </div>
+        <div>
+          <div class="text-caption text-fg3">{{ $t('devices.model') }}</div>
+          <div class="mt-[3px]" data-test="device-model">{{ modelLabel(device.device_model) }}</div>
+        </div>
+        <div>
+          <div class="text-caption text-fg3">{{ $t('devices.meterType') }}</div>
+          <div class="mt-[3px]">
+            {{ device.meter_type ? $t(`meterTypes.${device.meter_type}`) : '—' }}
+          </div>
+        </div>
+        <div>
+          <div class="text-caption text-fg3">{{ $t('devices.address') }}</div>
+          <div class="mt-[3px]">{{ device.address ?? '—' }}</div>
+        </div>
+        <div>
+          <div class="text-caption text-fg3">{{ $t('devices.groups') }}</div>
+          <div class="mt-[3px] flex flex-wrap gap-1.5" data-test="device-groups">
+            <router-link
               v-for="g in device.groups"
               :key="g.id"
-              size="small"
-              variant="tonal"
               :to="{ name: 'Home', query: { group: g.id } }"
             >
               {{ g.name }}
-            </v-chip>
+            </router-link>
             <span v-if="!device.groups.length">—</span>
-          </dd>
-          <dt class="text-muted">{{ $t('devices.note') }}</dt>
-          <dd class="whitespace-pre-line">{{ device.note ?? '—' }}</dd>
-        </dl>
-        <p v-if="actionError" class="px-4 pb-4 text-error">{{ actionError }}</p>
+          </div>
+        </div>
+        <div v-if="device.note" class="col-span-full">
+          <div class="text-caption text-fg3">{{ $t('devices.note') }}</div>
+          <div class="mt-[3px] whitespace-pre-line text-fg2">{{ device.note }}</div>
+        </div>
+        <p v-if="actionError" class="col-span-full m-0 text-red">{{ actionError }}</p>
       </div>
 
-      <div class="app-card" data-test="section-pulses">
-        <div class="app-card-header flex flex-wrap items-center justify-between gap-3">
-          <span>{{ $t('devices.sections.pulses') }}</span>
-          <v-btn-toggle
+      <section
+        class="flex flex-col gap-4 border-b border-b-solid border-line p-5"
+        data-test="section-pulses"
+      >
+        <div class="flex flex-wrap items-center gap-3">
+          <h2 class="app-title m-0">{{ $t('devices.sections.pulses') }}</h2>
+          <div class="flex-1" />
+          <UiSegmented
             v-if="device.device_model.has_decoder"
             v-model="range"
-            mandatory
-            density="compact"
-            variant="text"
-            divided
-            class="border border-subtle"
+            :options="rangeItems"
+            test-prefix="pulse-range"
             data-test="pulse-range"
-          >
-            <v-btn v-for="r in PULSE_RANGES" :key="r" :value="r" size="small">
-              {{ $t('pulses.range', { n: r }) }}
-            </v-btn>
-          </v-btn-toggle>
+          />
         </div>
-        <p
+        <div
           v-if="!device.device_model.has_decoder"
-          class="p-6 text-center text-muted"
+          class="rounded-lg border border-dashed border-line2 p-7 text-center text-fg2"
           data-test="pulses-no-decoder"
         >
           {{ $t('devices.sections.needsDecoder') }}
-        </p>
-        <p v-else-if="pulsesError" class="p-4 text-error">{{ errorMessage(pulsesError) }}</p>
-        <p
+        </div>
+        <p v-else-if="pulsesError" class="m-0 text-red">{{ errorMessage(pulsesError) }}</p>
+        <div
           v-else-if="pulses && !pulses.points.length"
-          class="p-6 text-center text-muted"
+          class="rounded-lg border border-dashed border-line2 p-7 text-center text-fg2"
           data-test="pulses-empty"
         >
           {{ $t('pulses.empty') }}
-        </p>
-        <div v-else-if="pulses" class="flex flex-col gap-6 p-4">
-          <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div>
-              <div class="mb-2 text-sm text-muted">{{ $t('pulses.reported') }}</div>
-              <PulseLineChart :points="pulses.points" :language="language" />
-            </div>
-            <div>
-              <div class="mb-2 text-sm text-muted">{{ $t('pulses.perDay') }}</div>
-              <DailyPulseChart :days="pulses.days" :language="language" />
-            </div>
+        </div>
+        <template v-else-if="pulses">
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-4">
+            <PulseLineChart :points="pulses.points" :language="language" />
+            <DailyPulseChart :days="pulses.days" :language="language" />
           </div>
-          <table class="w-full text-sm" data-test="daily-table">
-            <thead class="text-left text-muted">
+          <UiTable class="max-w-[560px]" :row="34" data-test="daily-table">
+            <thead>
               <tr>
-                <th class="py-1 font-normal">{{ $t('pulses.day') }}</th>
-                <th class="py-1 text-right font-normal">{{ $t('pulses.last') }}</th>
-                <th class="py-1 text-right font-normal">{{ $t('pulses.delta') }}</th>
+                <th>{{ $t('pulses.day') }}</th>
+                <th class="text-right!">{{ $t('pulses.last') }}</th>
+                <th class="text-right!">{{ $t('pulses.delta') }}</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="d in dailyRows" :key="d.day" class="border-t border-subtle text-body">
-                <td class="py-1">{{ d.day }}</td>
-                <td class="py-1 text-right font-mono">{{ numbers.format(d.last) }}</td>
-                <td class="py-1 text-right font-mono" data-test="daily-delta">
-                  {{ d.delta === null ? '—' : numbers.format(d.delta) }}
+              <tr v-for="d in dailyRows" :key="d.day">
+                <td>{{ dayDate(d.day, language) }}</td>
+                <td class="text-right tabular-nums text-fg2">{{ numbers.format(d.last) }}</td>
+                <td class="text-right font-medium tabular-nums" data-test="daily-delta">
+                  {{ d.delta === null ? '—' : `+${numbers.format(d.delta)}` }}
                 </td>
               </tr>
             </tbody>
-          </table>
-        </div>
-      </div>
+          </UiTable>
+        </template>
+      </section>
 
-      <div class="app-card" data-test="section-alarms">
-        <div class="app-card-header">
-          {{ $t('devices.sections.alarms') }}
-          <span v-if="alarmTotal" class="ml-1 text-muted">({{ alarmTotal }})</span>
+      <section
+        class="flex flex-col gap-3 border-b border-b-solid border-line p-5"
+        data-test="section-alarms"
+      >
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="app-title m-0">{{ $t('devices.sections.alarms') }}</h2>
+          <UiPager
+            v-if="alarmTotal > UPLINKS_PER_PAGE"
+            v-model:page="alarmPage"
+            :total="alarmTotal"
+            :per-page="UPLINKS_PER_PAGE"
+          />
         </div>
-        <p v-if="!device.device_model.has_decoder" class="p-6 text-center text-muted">
-          {{ $t('devices.sections.needsDecoder') }}
-        </p>
-        <p v-else-if="!alarmTotal" class="p-6 text-center text-muted" data-test="alarms-empty">
-          {{ $t('alarms.empty') }}
-        </p>
-        <v-data-table-server
-          v-else
-          v-model:page="alarmPage"
-          :headers="alarmHeaders"
-          :items="alarms"
-          :items-length="alarmTotal"
-          :items-per-page="UPLINKS_PER_PAGE"
-          :items-per-page-options="[UPLINKS_PER_PAGE]"
-          item-value="id"
-          density="compact"
-          data-test="alarms-table"
+        <div
+          v-if="!device.device_model.has_decoder"
+          class="rounded-lg border border-dashed border-line2 p-7 text-center text-fg2"
         >
-          <template #[`item.kind`]="{ item }">
-            <span class="text-body" data-test="alarm-kind">{{
-              $t(`alarmKinds.${item.kind}`)
-            }}</span>
-          </template>
-          <template #[`item.raised_at`]="{ item }">
-            {{ formatDateTime(item.raised_at, language) }}
-          </template>
-          <template #[`item.cleared_at`]="{ item }">
-            <span v-if="item.cleared_at">{{ formatDateTime(item.cleared_at, language) }}</span>
-            <v-chip v-else size="x-small" color="error" variant="flat" data-test="alarm-active">
-              {{ $t('alarms.active') }}
-            </v-chip>
-          </template>
-          <template #[`item.duration`]="{ item }">
-            <span class="text-muted">{{ formatDuration(item.raised_at, item.cleared_at) }}</span>
-          </template>
-        </v-data-table-server>
-      </div>
-
-      <div class="app-card" data-test="section-uplinks">
-        <div class="app-card-header">
-          {{ $t('devices.sections.uplinks') }}
-          <span v-if="uplinkTotal" class="ml-1 text-muted">({{ uplinkTotal }})</span>
+          {{ $t('devices.sections.needsDecoder') }}
         </div>
-        <p v-if="uplinksError" class="p-4 text-error">{{ errorMessage(uplinksError) }}</p>
-        <p
+        <div
+          v-else-if="!alarmTotal"
+          class="rounded-lg border border-dashed border-line2 p-7 text-center text-fg2"
+          data-test="alarms-empty"
+        >
+          {{ $t('alarms.empty') }}
+        </div>
+        <UiTable v-else :row="36" data-test="alarms-table">
+          <thead>
+            <tr>
+              <th>{{ $t('alarms.kind') }}</th>
+              <th>{{ $t('alarms.raised') }}</th>
+              <th>{{ $t('alarms.cleared') }}</th>
+              <th class="text-right!">{{ $t('alarms.duration') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="a in alarms" :key="a.id">
+              <td class="whitespace-nowrap font-medium" data-test="alarm-kind">
+                {{ $t(`alarmKinds.${a.kind}`) }}
+              </td>
+              <td class="whitespace-nowrap text-fg2">
+                {{ formatDateTime(a.raised_at, language) }}
+              </td>
+              <td v-if="a.cleared_at" class="whitespace-nowrap text-fg2">
+                {{ formatDateTime(a.cleared_at, language) }}
+              </td>
+              <td v-else class="whitespace-nowrap text-red" data-test="alarm-active">
+                {{ $t('alarms.active') }}
+              </td>
+              <td class="whitespace-nowrap text-right text-fg2">
+                {{ formatDuration(a.raised_at, a.cleared_at, units) }}
+              </td>
+            </tr>
+          </tbody>
+        </UiTable>
+      </section>
+
+      <section class="flex flex-col gap-3 px-5 pb-[60px] pt-5" data-test="section-uplinks">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="app-title m-0">{{ $t('devices.sections.uplinks') }}</h2>
+          <UiPager
+            v-if="uplinkTotal"
+            v-model:page="uplinkPage"
+            :total="uplinkTotal"
+            :per-page="UPLINKS_PER_PAGE"
+          />
+        </div>
+        <p v-if="uplinksError" class="m-0 text-red">{{ errorMessage(uplinksError) }}</p>
+        <div
           v-else-if="!uplinksLoading && uplinkTotal === 0"
-          class="p-6 text-center text-muted"
+          class="rounded-lg border border-dashed border-line2 p-7 text-center text-fg2"
           data-test="uplinks-empty"
         >
           {{ $t('devices.sections.noUplinks') }}
-        </p>
-        <v-data-table-server
+        </div>
+        <UiTable
           v-else
-          v-model:page="uplinkPage"
-          :headers="uplinkHeaders"
-          :items="uplinks"
-          :items-length="uplinkTotal"
-          :loading="uplinksLoading"
-          :items-per-page="UPLINKS_PER_PAGE"
-          :items-per-page-options="[UPLINKS_PER_PAGE]"
-          item-value="id"
-          density="compact"
+          :row="34"
+          :class="uplinksLoading ? 'opacity-60' : ''"
           data-test="uplinks-table"
         >
-          <template #[`item.received_at`]="{ item }">
-            <span class="text-body">{{ formatDateTime(item.received_at, language) }}</span>
-          </template>
-          <template #[`item.payload_hex`]="{ item }">
-            <span class="font-mono text-body" data-test="uplink-payload">
-              {{ displayPayload(item.payload_hex) }}
-            </span>
-          </template>
-        </v-data-table-server>
-      </div>
+          <thead>
+            <tr>
+              <th>{{ $t('uplinks.time') }}</th>
+              <th class="text-right!">{{ $t('uplinks.fCnt') }}</th>
+              <th>{{ $t('uplinks.payload') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="u in uplinks" :key="u.id">
+              <td class="whitespace-nowrap text-fg2">
+                {{ formatDateTime(u.received_at, language) }}
+              </td>
+              <td class="text-right tabular-nums">{{ numbers.format(u.f_cnt) }}</td>
+              <td
+                class="whitespace-nowrap font-mono text-caption text-fg2"
+                data-test="uplink-payload"
+              >
+                {{ displayPayload(u.payload_hex) }}
+              </td>
+            </tr>
+          </tbody>
+        </UiTable>
+      </section>
 
-      <DeviceDialog v-model="editOpen" :device="device" @saved="reload" />
+      <DeviceDialog v-model="editOpen" :device="device" @saved="onSaved" />
+
+      <ConfirmDialog
+        v-model="archiveOpen"
+        :title="$t('devices.archiveOneTitle')"
+        :text="$t('devices.archiveOneConfirm', { name: device.name })"
+        :confirm-text="$t('devices.archive')"
+        danger
+        :loading="busy"
+        :error="actionError"
+        @confirm="setArchived(true)"
+      />
     </template>
   </div>
 </template>

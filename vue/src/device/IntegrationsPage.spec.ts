@@ -45,7 +45,7 @@ describe('IntegrationsPage', () => {
 
     expect(wrapper.get('[data-test="integration-title"]').text()).toBe('ChirpStack principal')
     expect(wrapper.get('[data-test="integration-last-uplink"]').text()).toContain(
-      'Niciun uplink încă',
+      'Niciun uplink. Verifică adresa și cheia.',
     )
     expect(wrapper.get('[data-test="integration-last-error"]').text()).toContain(
       'ChirpStack trimite Protobuf. Alege JSON la „Payload encoding”.',
@@ -70,7 +70,7 @@ describe('IntegrationsPage', () => {
 
     await wrapper.get('[data-test="integration-add"]').trigger('click')
     await flushPromises()
-    const name = byTest('integration-name-input')!.querySelector('input')!
+    const name = byTest('integration-name-input') as HTMLInputElement
     name.value = 'TTN'
     name.dispatchEvent(new Event('input'))
     await flushPromises()
@@ -79,7 +79,7 @@ describe('IntegrationsPage', () => {
 
     expect(post).toHaveBeenCalledWith('/integrations', { name: 'TTN', kind: 'chirpstack' })
     expect(byTest('integration-url')?.textContent).toBe('https://lora.md/api/v1/ingest/ttn')
-    expect(byTest('integration-secret')?.textContent?.trim()).toBe('Bearer lora_abc')
+    expect(byTest('integration-secret')?.textContent?.trim()).toBe('Authorization: Bearer lora_abc')
     expect(byTest('integration-steps')?.querySelectorAll('li')).toHaveLength(5)
     wrapper.unmount()
   })

@@ -4,20 +4,23 @@ import 'vuetify/styles'
 import { createVuetify, type ThemeDefinition } from 'vuetify'
 import { ro, ru } from 'vuetify/locale'
 
-import { TOKENS, type ThemeName } from '@/lib/tokens'
+import { toHex, TOKENS, type ThemeName } from '@/lib/tokens'
+import { initialColorTheme } from '@/use/color-theme'
 
+// Vuetify draws only overlays here (dialog, menu, tooltip). Its theme math
+// needs literal sRGB colors, so the tokens go through toHex.
 function theme(name: ThemeName): ThemeDefinition {
   const t = TOKENS[name]
   return {
     dark: name === 'dark',
     colors: {
-      background: t.background,
-      surface: t.surface,
-      primary: t.primary,
-      success: t.success,
-      warning: t.warning,
-      error: t.error,
-      info: t.info,
+      background: toHex(t.bg),
+      surface: toHex(t.bg2),
+      primary: toHex(t.acc),
+      success: toHex(t.green),
+      warning: toHex(t.amber),
+      error: toHex(t.red),
+      info: toHex(t['acc-fg']),
     },
   }
 }
@@ -30,13 +33,12 @@ export default createVuetify({
     messages: { ro, ru },
   },
   theme: {
-    defaultTheme: 'system',
+    // useColorTheme keeps the Vuetify theme equal to the data-theme
+    // attribute.
+    defaultTheme: initialColorTheme(),
     themes: {
       light: theme('light'),
       dark: theme('dark'),
     },
-  },
-  defaults: {
-    VBtn: { rounded: 'md' },
   },
 })

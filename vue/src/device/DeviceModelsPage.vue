@@ -4,14 +4,9 @@ import { modelLabel, useDeviceModels, type DeviceModel } from './use-device-mode
 
 const { t } = useI18n()
 const errorMessage = useErrorMessage()
+const toast = useToast()
+const { readOnly } = useAdminView()
 const { models, loading, error, reload, create, rename, remove } = useDeviceModels()
-
-const headers = computed(() => [
-  { title: t('models.vendor'), key: 'vendor' },
-  { title: t('models.model'), key: 'model' },
-  { title: t('models.devices'), key: 'device_count', align: 'end' as const },
-  { title: '', key: 'actions', sortable: false, align: 'end' as const },
-])
 
 // editing is the model the dialog renames, or undefined to create one.
 const editing = shallowRef<DeviceModel>()
@@ -33,6 +28,7 @@ async function submit(vendor: string, model: string) {
       await rename(editing.value.id, vendor, model)
     } else {
       await create(vendor, model)
+      toast.show(t('models.created'))
     }
     dialogOpen.value = false
   } catch (err) {
@@ -62,6 +58,7 @@ async function confirmDelete() {
   try {
     await remove(deleting.value.id)
     deleteOpen.value = false
+    toast.show(t('models.deleted'))
   } catch (err) {
     deleteError.value = errorMessage(err)
   } finally {
@@ -71,64 +68,88 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl p-6">
-    <div class="app-card">
-      <div class="app-card-header flex items-center justify-between">
-        <span>{{ $t('models.title') }}</span>
-        <v-btn
-          variant="flat"
-          color="primary"
-          size="small"
-          prepend-icon="mdi-plus"
-          data-test="model-add"
-          @click="openDialog()"
-        >
-          {{ $t('models.add') }}
-        </v-btn>
-      </div>
+  <div class="flex flex-col">
+    <PageHeader :title="$t('models.title')">
+      <UiButton v-if="!readOnly" variant="primary" data-test="model-add" @click="openDialog()">
+        {{ $t('models.add') }}
+      </UiButton>
+    </PageHeader>
 
-      <div v-if="error" class="flex items-center gap-3 p-4">
-        <span class="text-error">{{ errorMessage(error) }}</span>
-        <v-btn size="small" variant="text" @click="reload">{{ $t('common.retry') }}</v-btn>
-      </div>
-
-      <v-data-table
-        v-else
-        :headers="headers"
-        :items="models"
-        :loading="loading"
-        :no-data-text="$t('models.empty')"
-        item-value="id"
-        density="compact"
-        :items-per-page="-1"
-        hide-default-footer
-        data-test="models-table"
-      >
-        <template #[`item.actions`]="{ item }">
-          <v-btn
-            size="small"
-            variant="text"
-            icon="mdi-pencil"
-            :title="$t('models.rename')"
-            @click="openDialog(item)"
-          />
-          <v-btn
-            size="small"
-            variant="text"
-            icon="mdi-delete-outline"
-            :title="item.device_count ? $t('models.inUse') : $t('models.delete')"
-            :disabled="item.device_count > 0"
-            :data-test="`model-delete-${item.id}`"
-            @click="askDelete(item)"
-          />
-        </template>
-      </v-data-table>
+    <div v-if="error" class="flex items-center gap-3 px-5 py-4">
+      <span class="text-red">{{ errorMessage(error) }}</span>
+      <UiButton variant="ghost" size="sm" @click="reload">{{ $t('common.retry') }}</UiButton>
     </div>
+
+    <PageEmpty
+      v-else-if="!loading && !models.length"
+      :title="$t('models.emptyTitle')"
+      :text="$t('models.empty')"
+      data-test="models-empty"
+    >
+      <UiButton v-if="!readOnly" variant="primary" size="lg" @click="openDialog()">
+        {{ $t('models.add') }}
+      </UiButton>
+    </PageEmpty>
+
+    <template v-else>
+      <UiTable edge hover :row="40" data-test="models-table">
+        <thead>
+          <tr>
+            <th>{{ $t('models.vendor') }}</th>
+            <th>{{ $t('models.model') }}</th>
+            <th class="text-right!">{{ $t('models.devices') }}</th>
+            <th class="w-[220px]" />
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="m in models" :key="m.id">
+            <td class="text-fg2">{{ m.vendor }}</td>
+            <td class="font-medium">{{ m.model }}</td>
+            <td class="text-right tabular-nums text-fg2">{{ m.device_count }}</td>
+            <td class="whitespace-nowrap text-right">
+              <template v-if="!readOnly">
+                <UiButton variant="ghost" size="sm" class="font-normal" @click="openDialog(m)">
+                  {{ $t('models.rename') }}
+                </UiButton>
+                <span
+                  v-if="m.device_count > 0"
+                  :title="$t('models.inUse')"
+                  class="inline-block cursor-not-allowed"
+                >
+                  <UiButton
+                    variant="ghost"
+                    size="sm"
+                    class="font-normal"
+                    disabled
+                    :data-test="`model-delete-${m.id}`"
+                  >
+                    {{ $t('models.delete') }}
+                  </UiButton>
+                </span>
+                <UiButton
+                  v-else
+                  variant="ghost"
+                  size="sm"
+                  danger
+                  class="font-normal"
+                  :data-test="`model-delete-${m.id}`"
+                  @click="askDelete(m)"
+                >
+                  {{ $t('models.delete') }}
+                </UiButton>
+              </template>
+            </td>
+          </tr>
+        </tbody>
+      </UiTable>
+      <div class="px-5 py-3 text-caption text-fg3">{{ $t('models.deleteRule') }}</div>
+    </template>
 
     <DeviceModelDialog
       v-model="dialogOpen"
       :title="editing ? $t('models.renameTitle') : $t('models.createTitle')"
       :initial="editing"
+      :submit-text="editing ? undefined : $t('common.create')"
       :loading="saving"
       :error="dialogError"
       @submit="submit"
@@ -136,9 +157,10 @@ async function confirmDelete() {
 
     <ConfirmDialog
       v-model="deleteOpen"
-      :title="$t('models.delete')"
-      :text="deleting ? $t('models.deleteConfirm', { name: modelLabel(deleting) }) : ''"
+      :title="deleting ? $t('models.deleteTitle', { name: modelLabel(deleting) }) : ''"
+      :text="$t('models.deleteConfirm')"
       :confirm-text="$t('models.delete')"
+      danger
       :loading="deleteBusy"
       :error="deleteError"
       @confirm="confirmDelete"

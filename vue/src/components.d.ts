@@ -11,10 +11,30 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AppSidebar: typeof import('./components/app/Sidebar.vue')['default']
+    AppToast: typeof import('./components/app/Toast.vue')['default']
     ConfirmDialog: typeof import('./components/ConfirmDialog.vue')['default']
     LanguageSwitch: typeof import('./components/LanguageSwitch.vue')['default']
+    PageBanner: typeof import('./components/page/Banner.vue')['default']
+    PageEmpty: typeof import('./components/page/Empty.vue')['default']
+    PageHeader: typeof import('./components/page/Header.vue')['default']
     PageNotFound: typeof import('./components/page/NotFound.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    UiButton: typeof import('./components/ui/Button.vue')['default']
+    UiCheckbox: typeof import('./components/ui/Checkbox.vue')['default']
+    UiChip: typeof import('./components/ui/Chip.vue')['default']
+    UiCopyButton: typeof import('./components/ui/CopyButton.vue')['default']
+    UiDialog: typeof import('./components/ui/Dialog.vue')['default']
+    UiDot: typeof import('./components/ui/Dot.vue')['default']
+    UiField: typeof import('./components/ui/Field.vue')['default']
+    UiFilterPill: typeof import('./components/ui/FilterPill.vue')['default']
+    UiFilterToggle: typeof import('./components/ui/FilterToggle.vue')['default']
+    UiInput: typeof import('./components/ui/Input.vue')['default']
+    UiPager: typeof import('./components/ui/Pager.vue')['default']
+    UiSegmented: typeof import('./components/ui/Segmented.vue')['default']
+    UiSelect: typeof import('./components/ui/Select.vue')['default']
+    UiTable: typeof import('./components/ui/Table.vue')['default']
+    UiTextarea: typeof import('./components/ui/Textarea.vue')['default']
   }
 }

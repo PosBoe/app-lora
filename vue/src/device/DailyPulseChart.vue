@@ -1,93 +1,77 @@
 <script setup lang="ts">
-import {
-  BarElement,
-  CategoryScale,
-  Chart as ChartJS,
-  LinearScale,
-  Tooltip,
-  type ChartData,
-  type ChartOptions,
-} from 'chart.js'
-import { Bar } from 'vue-chartjs'
-
 import type { Language } from '@/lib/i18n'
 
-import { useChartTokens } from './use-readings'
+import { dayLabel } from './use-readings'
 
-ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip)
-
-// DailyPulseChart draws the pulses of each day as columns: one series, so
-// the card title names it and there is no legend. A day with no delta (the
-// first day of a device) has no column.
+// DailyPulseChart draws the pulses of each day as columns, in a card with the
+// sum of the period. A column's tooltip is "day: pulses". A day with no delta
+// (the first day of a device) has no column.
 const props = defineProps<{
   days: { day: string; delta: number | null }[]
   language: Language
 }>()
 
-const tokens = useChartTokens()
-const locale = computed(() => (props.language === 'ru' ? 'ru-MD' : 'ro-MD'))
+const numbers = computed(() => new Intl.NumberFormat(props.language === 'ru' ? 'ru-MD' : 'ro-MD'))
 
-function dayLabel(day: string): string {
-  const [y, m, d] = day.split('-').map(Number)
-  return new Intl.DateTimeFormat(locale.value, {
-    day: '2-digit',
-    month: '2-digit',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(y!, m! - 1, d!)))
-}
+const maxDelta = computed(() => Math.max(0, ...props.days.map((d) => d.delta ?? 0)))
+const sum = computed(() => props.days.reduce((a, d) => a + (d.delta ?? 0), 0))
 
-const data = computed<ChartData<'bar', (number | null)[]>>(() => ({
-  labels: props.days.map((d) => dayLabel(d.day)),
-  datasets: [
-    {
-      data: props.days.map((d) => d.delta),
-      backgroundColor: tokens.value.primary,
-      hoverBackgroundColor: tokens.value.primary,
-      maxBarThickness: 24,
-      borderRadius: { topLeft: 4, topRight: 4 },
-      borderSkipped: 'bottom',
-      // The surface-colored border is the 2px gap between touching columns.
-      borderWidth: { left: 1, right: 1 },
-      borderColor: tokens.value.surface,
-    },
-  ],
-}))
+const bars = computed(() =>
+  props.days.map((d) => {
+    const label = dayLabel(d.day, props.language)
+    return {
+      key: d.day,
+      height:
+        d.delta === null || maxDelta.value === 0
+          ? 0
+          : Math.max(2, (d.delta / maxDelta.value) * 100),
+      title: d.delta === null ? `${label}: —` : `${label}: ${numbers.value.format(d.delta)}`,
+    }
+  }),
+)
 
-const options = computed<ChartOptions<'bar'>>(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  animation: false,
-  plugins: {
-    legend: { display: false },
-    tooltip: {
-      displayColors: false,
-      callbacks: {
-        label: (item) => new Intl.NumberFormat(locale.value).format(item.parsed.y as number),
-      },
-    },
-  },
-  scales: {
-    x: {
-      grid: { display: false },
-      border: { color: tokens.value.subtle },
-      ticks: { color: tokens.value.muted, maxTicksLimit: 10, autoSkip: true },
-    },
-    y: {
-      beginAtZero: true,
-      grid: { color: tokens.value.subtle },
-      border: { display: false },
-      ticks: {
-        color: tokens.value.muted,
-        maxTicksLimit: 5,
-        callback: (v) => new Intl.NumberFormat(locale.value).format(v as number),
-      },
-    },
-  },
-}))
+const from = computed(() => (props.days[0] ? dayLabel(props.days[0].day, props.language) : ''))
+const to = computed(() => {
+  const d = props.days.at(-1)
+  return d ? dayLabel(d.day, props.language) : ''
+})
 </script>
 
 <template>
-  <div class="h-56" data-test="daily-pulse-chart">
-    <Bar :data="data" :options="options" />
+  <div
+    class="min-w-0 rounded-lg border border-solid border-line px-4 py-3.5"
+    data-test="daily-pulse-chart"
+  >
+    <div class="flex items-baseline justify-between gap-2">
+      <span class="text-caption text-fg3">{{ $t('pulses.perDay') }}</span>
+      <span class="text-base font-semibold tabular-nums">
+        {{ numbers.format(sum) }}
+        <span class="text-caption font-normal text-fg3">{{ $t('pulses.inPeriod') }}</span>
+      </span>
+    </div>
+    <div
+      class="mt-3 flex h-[150px] items-end"
+      :class="days.length > 90 ? 'gap-0' : 'gap-0.5'"
+      role="img"
+      :aria-label="$t('pulses.perDay')"
+    >
+      <div
+        v-for="b in bars"
+        :key="b.key"
+        :title="b.title"
+        class="flex h-full min-w-0 flex-1 items-end"
+        data-test="daily-bar"
+      >
+        <div
+          class="w-full rounded-t-[2px] bg-acc opacity-85 hover:opacity-100"
+          :style="{ height: `${b.height}%` }"
+        />
+      </div>
+    </div>
+    <div class="mt-1.5 flex justify-between text-chip text-fg3">
+      <span>{{ from }}</span>
+      <span>{{ $t('pulses.max', { n: numbers.format(maxDelta) }) }}</span>
+      <span>{{ to }}</span>
+    </div>
   </div>
 </template>

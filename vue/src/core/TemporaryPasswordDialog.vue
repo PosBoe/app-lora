@@ -1,45 +1,47 @@
 <script setup lang="ts">
 // TemporaryPasswordDialog shows a login and its temporary password one time,
-// so the admin can copy them and send them to the user.
+// so the admin can copy them and send them to the user. It closes only from
+// its button. reset is true after a password reset, false after a create.
 defineProps<{
   login: string
   password: string
+  reset?: boolean
 }>()
 
 const open = defineModel<boolean>({ required: true })
-
-const { copy, copied } = useClipboard({ legacy: true })
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="440" persistent>
-    <div class="app-card" data-test="temporary-password-dialog">
-      <div class="app-card-header">{{ $t('temporaryPassword.title') }}</div>
-      <div class="flex flex-col gap-3 p-4 text-body">
-        <p class="text-muted">{{ $t('temporaryPassword.intro') }}</p>
-        <dl class="grid grid-cols-[6rem_1fr] items-center gap-y-2">
-          <dt class="text-muted">{{ $t('temporaryPassword.login') }}</dt>
-          <dd class="font-mono" data-test="temporary-login">{{ login }}</dd>
-          <dt class="text-muted">{{ $t('temporaryPassword.password') }}</dt>
-          <dd class="flex items-center gap-2">
-            <span class="font-mono text-strong" data-test="temporary-password">{{ password }}</span>
-            <v-btn
-              size="small"
-              variant="text"
-              :prepend-icon="copied ? 'mdi-check' : 'mdi-content-copy'"
-              data-test="copy-password"
-              @click="copy(`${login}\n${password}`)"
-            >
-              {{ copied ? $t('common.copied') : $t('common.copy') }}
-            </v-btn>
-          </dd>
-        </dl>
-      </div>
-      <div class="app-card-actions pt-0">
-        <v-btn variant="flat" color="primary" data-test="temporary-close" @click="open = false">
-          {{ $t('common.close') }}
-        </v-btn>
-      </div>
+  <UiDialog
+    v-model="open"
+    :title="reset ? $t('temporaryPassword.resetTitle') : $t('temporaryPassword.createdTitle')"
+    :top="18"
+    persistent
+    data-test="temporary-password-dialog"
+  >
+    <i18n-t keypath="temporaryPassword.intro" tag="p" scope="global" class="-mt-2 mb-0 text-fg2">
+      <template #login>
+        <b class="font-mono font-semibold text-fg" data-test="temporary-login">{{ login }}</b>
+      </template>
+    </i18n-t>
+    <div
+      class="flex items-center gap-2 rounded-md border border-solid border-line2 bg-bg px-3 py-2.5"
+    >
+      <span class="flex-1 font-mono text-[15px] tracking-[0.04em]" data-test="temporary-password">{{
+        password
+      }}</span>
+      <UiCopyButton :value="password" size="sm" data-test="copy-password" />
     </div>
-  </v-dialog>
+    <template #actions>
+      <UiButton
+        variant="primary"
+        size="lg"
+        class="px-3.5"
+        data-test="temporary-close"
+        @click="open = false"
+      >
+        {{ $t('temporaryPassword.done') }}
+      </UiButton>
+    </template>
+  </UiDialog>
 </template>

@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { api } from '@/lib/api'
 import { installGuards, routes } from '@/router'
+import { useAdminView } from '@/use/admin-view'
 import { useSession, type Me } from '@/use/session'
 
 function response(status: number, data: unknown): AxiosResponse {
@@ -16,6 +17,7 @@ const member: Me = {
   is_admin: false,
   password_temporary: false,
   language: 'ro',
+  profile: { first_name: null, last_name: null, email: null, phone: null, complete: false },
   organization: { id: 7, name: 'Apă Canal' },
 }
 
@@ -36,6 +38,7 @@ function newRouter() {
 describe('route guards', () => {
   beforeEach(() => {
     useSession().forget()
+    useAdminView().exit()
   })
 
   afterEach(() => {
@@ -100,5 +103,37 @@ describe('route guards', () => {
     expect(router.currentRoute.value.name).toBe('Home')
     await router.push('/set-password')
     expect(router.currentRoute.value.name).toBe('Home')
+  })
+  it('lets an admin read the member pages in the admin view, except the writes', async () => {
+    await signIn(admin)
+    useAdminView().open({ id: 7, name: 'Apă Canal' })
+    const router = newRouter()
+    await router.push('/devices/5')
+    expect(router.currentRoute.value.name).toBe('Device')
+    await router.push('/devices/import')
+    expect(router.currentRoute.value.name).toBe('Home')
+    await router.push('/profile')
+    expect(router.currentRoute.value.name).toBe('Home')
+  })
+
+  it('ends the admin view on an admin page', async () => {
+    await signIn(admin)
+    useAdminView().open({ id: 7, name: 'Apă Canal' })
+    const router = newRouter()
+    await router.push('/admin/organizations')
+    expect(useAdminView().readOnly.value).toBe(false)
+    await router.push('/device-models')
+    expect(router.currentRoute.value.name).toBe('Organizations')
+  })
+
+  it('names the viewed organization in each API request', async () => {
+    useAdminView().open({ id: 7, name: 'Apă Canal' })
+    const handlers = (
+      api.interceptors.request as unknown as {
+        handlers: { fulfilled: (c: { headers: AxiosHeaders }) => { headers: AxiosHeaders } }[]
+      }
+    ).handlers
+    const config = handlers.reduce((c, h) => h.fulfilled(c), { headers: new AxiosHeaders() })
+    expect(config.headers.get('X-Organization-Id')).toBe('7')
   })
 })

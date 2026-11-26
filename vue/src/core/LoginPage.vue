@@ -34,47 +34,66 @@ async function submit() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-sm p-6 pt-16">
-    <form class="app-card" data-test="login-form" @submit.prevent="submit">
-      <div class="app-card-header">{{ $t('login.title') }}</div>
-
-      <div class="flex flex-col gap-4 p-4">
-        <v-text-field
-          v-model="login"
-          :label="$t('login.login')"
-          autocomplete="username"
-          autofocus
-          density="compact"
-          variant="outlined"
-          hide-details
-          data-test="login-input"
-        />
-        <v-text-field
-          v-model="password"
-          :label="$t('login.password')"
-          type="password"
-          autocomplete="current-password"
-          density="compact"
-          variant="outlined"
-          hide-details
-          data-test="password-input"
-        />
-        <p v-if="error" class="text-error" data-test="login-error">{{ error }}</p>
+  <div class="flex min-h-screen flex-col">
+    <div class="flex items-center justify-between px-5 py-4">
+      <div class="flex items-center gap-2 font-semibold">
+        <div class="h-[18px] w-[18px] rounded-[5px] bg-acc" aria-hidden="true" />
+        {{ $t('app.name') }}
       </div>
+      <LanguageSwitch size="md" />
+    </div>
 
-      <div class="app-card-actions pt-0">
-        <v-btn
+    <div class="flex flex-1 items-center justify-center p-6">
+      <form
+        class="flex w-full max-w-[340px] flex-col gap-3.5"
+        data-test="login-form"
+        @submit.prevent="submit"
+      >
+        <div class="mb-2.5">
+          <h1 class="m-0 text-display font-semibold tracking-[-0.01em]">
+            {{ $t('login.title') }}
+          </h1>
+          <div class="mt-1 text-fg2">{{ $t('login.subtitle') }}</div>
+        </div>
+        <UiField :label="$t('login.login')">
+          <UiInput
+            v-model="login"
+            size="lg"
+            autocomplete="username"
+            autofocus
+            data-test="login-input"
+          />
+        </UiField>
+        <UiField :label="$t('login.password')">
+          <UiInput
+            v-model="password"
+            size="lg"
+            type="password"
+            autocomplete="current-password"
+            data-test="password-input"
+          />
+        </UiField>
+        <div
+          v-if="error"
+          class="rounded-md bg-red-bg px-[11px] py-[9px] text-note text-red"
+          role="alert"
+          data-test="login-error"
+        >
+          {{ error }}
+        </div>
+        <UiButton
           type="submit"
-          variant="flat"
-          color="primary"
+          variant="primary"
+          size="xl"
+          class="mt-1"
           block
           :loading="submitting"
           :disabled="!login || !password"
           data-test="login-submit"
         >
           {{ $t('login.submit') }}
-        </v-btn>
-      </div>
-    </form>
+        </UiButton>
+      </form>
+    </div>
   </div>
 </template>

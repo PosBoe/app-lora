@@ -41,9 +41,21 @@ const error = shallowRef('')
 // the user can restore in place of adding a new one.
 const archivedDevEUI = shallowRef('')
 
-const meterItems = computed(() =>
-  METER_TYPES.map((v) => ({ title: t(`meterTypes.${v}`), value: v })),
-)
+// The meter type is optional: '' is "not set".
+const meterItems = computed(() => [
+  { value: '' as const, label: '—' },
+  ...METER_TYPES.map((v) => ({ value: v, label: t(`meterTypes.${v}`) })),
+])
+
+const meterValue = computed<MeterType | ''>({
+  get: () => meterType.value ?? '',
+  set: (v) => {
+    meterType.value = v || null
+  },
+})
+
+// devEuiBad marks the DevEUI field red after the server refused the DevEUI.
+const devEuiBad = shallowRef(false)
 
 watch(
   open,
@@ -61,6 +73,7 @@ watch(
     groupIds.value = d?.groups.map((g) => g.id) ?? []
     error.value = ''
     archivedDevEUI.value = ''
+    devEuiBad.value = false
   },
   { immediate: true },
 )
@@ -72,6 +85,7 @@ async function submit() {
   saving.value = true
   error.value = ''
   archivedDevEUI.value = ''
+  devEuiBad.value = false
   const input = {
     dev_eui: devEui.value,
     name: name.value,
@@ -89,6 +103,7 @@ async function submit() {
     emit('saved', saved)
   } catch (err) {
     error.value = errorMessage(err)
+    devEuiBad.value = apiErrorCode(err).startsWith('dev_eui')
     if (apiErrorCode(err) === 'dev_eui_archived') {
       archivedDevEUI.value = devEui.value
     }
@@ -117,90 +132,97 @@ async function restoreArchived() {
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="520">
-    <form class="app-card" data-test="device-dialog" @submit.prevent="submit">
-      <div class="app-card-header">
-        {{ device ? $t('devices.editTitle') : $t('devices.addTitle') }}
-      </div>
-      <div class="flex flex-col gap-4 p-4">
-        <v-text-field
-          v-model="devEui"
-          :label="$t('devices.devEui')"
-          :hint="$t('devices.devEuiHint')"
-          persistent-hint
-          autofocus
-          autocomplete="off"
-          class="font-mono"
-          density="compact"
-          variant="outlined"
-          data-test="dev-eui-input"
-        />
-        <v-text-field
-          v-model="name"
-          :label="$t('devices.name')"
-          density="compact"
-          variant="outlined"
-          hide-details
-          data-test="device-name-input"
-        />
-        <DeviceModelPicker v-model="modelId" />
-        <v-select
-          v-model="meterType"
-          :items="meterItems"
-          :label="$t('devices.meterType')"
-          clearable
-          density="compact"
-          variant="outlined"
-          hide-details
+  <UiDialog
+    v-model="open"
+    :title="device ? $t('devices.editTitle') : $t('devices.addTitle')"
+    :max-width="520"
+    :top="10"
+    divided
+    form
+    data-test="device-dialog"
+    @submit="submit"
+  >
+    <UiField :label="$t('devices.devEui')" :hint="$t('devices.devEuiHint')">
+      <UiInput
+        v-model="devEui"
+        inset
+        mono
+        class="uppercase-input"
+        :error="devEuiBad"
+        :placeholder="$t('devices.devEuiExample')"
+        autofocus
+        autocomplete="off"
+        spellcheck="false"
+        data-test="dev-eui-input"
+      />
+    </UiField>
+    <UiField :label="$t('devices.name')">
+      <UiInput
+        v-model="name"
+        inset
+        :placeholder="$t('devices.nameExample')"
+        data-test="device-name-input"
+      />
+    </UiField>
+    <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+      <DeviceModelPicker v-model="modelId" />
+      <UiField :label="$t('devices.meterType')" tag="div">
+        <UiSegmented
+          v-model="meterValue"
+          :options="meterItems"
+          size="lg"
+          test-prefix="meter-type"
           data-test="meter-type-select"
         />
-        <v-text-field
-          v-model="address"
-          :label="$t('devices.address')"
-          density="compact"
-          variant="outlined"
-          hide-details
-          data-test="address-input"
-        />
-        <DeviceGroupPicker v-model="groupIds" />
-        <v-textarea
-          v-model="note"
-          :label="$t('devices.note')"
-          rows="2"
-          auto-grow
-          density="compact"
-          variant="outlined"
-          hide-details
-          data-test="note-input"
-        />
-        <div v-if="error" class="flex items-center gap-3">
-          <p class="flex-1 min-w-0 text-error" data-test="device-error">{{ error }}</p>
-          <v-btn
-            v-if="archivedDevEUI"
-            size="small"
-            variant="tonal"
-            color="primary"
-            :loading="saving"
-            data-test="device-restore-archived"
-            @click="restoreArchived"
-          >
-            {{ $t('devices.restore') }}
-          </v-btn>
-        </div>
-      </div>
-      <div class="app-card-actions pt-0">
-        <v-btn variant="text" @click="open = false">{{ $t('common.cancel') }}</v-btn>
-        <v-btn
-          type="submit"
-          variant="flat"
-          color="primary"
-          :loading="saving"
-          :disabled="!devEui.trim() || !name.trim() || modelId === null"
-          data-test="device-submit"
-        >
-          {{ $t('common.save') }}
-        </v-btn>
-      </div>
-    </form>
-  </v-dialog>
+      </UiField>
+    </div>
+    <UiField :label="$t('devices.address')">
+      <UiInput
+        v-model="address"
+        inset
+        :placeholder="$t('devices.addressExample')"
+        data-test="address-input"
+      />
+    </UiField>
+    <DeviceGroupPicker v-model="groupIds" />
+    <UiField :label="$t('devices.note')">
+      <UiTextarea v-model="note" inset data-test="note-input" />
+    </UiField>
+    <div
+      v-if="error"
+      class="flex items-center gap-3 rounded-md bg-red-bg px-[11px] py-2 text-note text-red"
+    >
+      <span class="min-w-0 flex-1" data-test="device-error">{{ error }}</span>
+      <UiButton
+        v-if="archivedDevEUI"
+        size="sm"
+        :loading="saving"
+        data-test="device-restore-archived"
+        @click="restoreArchived"
+      >
+        {{ $t('devices.restore') }}
+      </UiButton>
+    </div>
+    <template #actions>
+      <UiButton variant="outline" size="lg" @click="open = false">
+        {{ $t('common.cancel') }}
+      </UiButton>
+      <UiButton
+        type="submit"
+        variant="primary"
+        size="lg"
+        :loading="saving"
+        :disabled="!devEui.trim() || !name.trim() || modelId === null"
+        data-test="device-submit"
+      >
+        {{ device ? $t('common.save') : $t('devices.add') }}
+      </UiButton>
+    </template>
+  </UiDialog>
 </template>
+
+<style scoped>
+.uppercase-input :deep(input) {
+  text-transform: uppercase;
+}
+</style>

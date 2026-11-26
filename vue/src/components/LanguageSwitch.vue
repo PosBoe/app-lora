@@ -1,28 +1,26 @@
 <script setup lang="ts">
-import { LANGUAGES } from '@/lib/i18n'
+import { LANGUAGES, type Language } from '@/lib/i18n'
+
+// LanguageSwitch picks the UI language: RO or RU. sm fits the sidebar, md the
+// login page.
+withDefaults(defineProps<{ size?: 'sm' | 'md' }>(), { size: 'sm' })
 
 const { language, setLanguage } = useLanguage()
+
+const options = LANGUAGES.map((l) => ({ value: l, label: l.toUpperCase() }))
+
+const value = computed<Language>({
+  get: () => language.value,
+  set: (next) => setLanguage(next),
+})
 </script>
 
 <template>
-  <v-btn-toggle
-    :model-value="language"
-    mandatory
-    density="compact"
-    variant="text"
-    divided
-    class="border border-subtle"
+  <UiSegmented
+    v-model="value"
+    :options="options"
+    :size="size"
+    test-prefix="language"
     data-test="language-switch"
-    @update:model-value="setLanguage"
-  >
-    <v-btn
-      v-for="lang in LANGUAGES"
-      :key="lang"
-      :value="lang"
-      size="small"
-      :data-test="`language-${lang}`"
-    >
-      {{ lang.toUpperCase() }}
-    </v-btn>
-  </v-btn-toggle>
+  />
 </template>
