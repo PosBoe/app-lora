@@ -12,6 +12,9 @@ holds the brief.
 - [Task](https://taskfile.dev): `go install github.com/go-task/task/v3/cmd/task@latest`
 - [watchexec](https://github.com/watchexec/watchexec) for live reload
 - Docker with the compose plugin
+- PostgreSQL 17+ with `pg_trgm` and UTF-8 encoding. `task up` starts it from
+  `docker-compose.yml`. A server that runs the app needs the same: the device search uses
+  the builtin `pg_c_utf8` collation, which PostgreSQL 17 adds.
 
 ### Setup
 

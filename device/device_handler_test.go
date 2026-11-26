@@ -186,6 +186,20 @@ func TestSearchFoldsCyrillicCase(t *testing.T) {
 	for _, q := range []string{"кв. 12", "КВ. 12", "дачия", "ХВС"} {
 		assert.Equal(t, []string{"Кв. 12 · ХВС"}, names(env.list(t, org, "q="+url.QueryEscape(q))), q)
 	}
+
+	// The test database folds Cyrillic case under its default collation
+	// too, so the searches above pass on any column. Only pg_c_utf8 folds
+	// it on a server whose locale is C.
+	t.Run("the column folds case with pg_c_utf8", func(t *testing.T) {
+		var expr string
+		err := env.pool.QueryRow(t.Context(), `
+			SELECT pg_get_expr(d.adbin, d.adrelid)
+			FROM pg_attrdef d
+			JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
+			WHERE d.adrelid = 'devices'::regclass AND a.attname = 'search'`).Scan(&expr)
+		require.NoError(t, err)
+		assert.Contains(t, expr, "pg_c_utf8")
+	})
 }
 
 func TestArchiveDevices(t *testing.T) {
