@@ -119,6 +119,21 @@ func (r *userRepo) setPassword(ctx context.Context, id int64, hash string, tempo
 	return nil
 }
 
+// setProfile stores the profile and the UI language of a user. It returns
+// pgx.ErrNoRows when no user has id.
+func (r *userRepo) setProfile(ctx context.Context, id int64, in profileInput) error {
+	tag, err := r.q.Exec(ctx, `
+		UPDATE users SET first_name = $2, last_name = $3, email = $4, phone = $5, language = $6
+		WHERE id = $1`, id, in.FirstName, in.LastName, in.Email, in.Phone, in.Language)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
+}
+
 // listMembers returns the users of all organizations, ordered by id.
 func (r *userRepo) listMembers(ctx context.Context) ([]*user, error) {
 	rows, err := r.q.Query(ctx, `SELECT `+userColumns+` FROM users

@@ -29,6 +29,7 @@ type currentUser struct {
 	IsAdmin           bool
 	PasswordTemporary bool
 	Language          string
+	Profile           profile
 	Organization      *organizationRef
 }
 
@@ -120,6 +121,7 @@ func (s *authService) login(ctx context.Context, login, password string) (string
 			IsAdmin:           u.IsAdmin,
 			PasswordTemporary: u.PasswordTemporary,
 			Language:          u.Language,
+			Profile:           profile{FirstName: u.FirstName, LastName: u.LastName, Email: u.Email, Phone: u.Phone},
 			Organization:      ref,
 		},
 		tokenHash: hash,
@@ -195,6 +197,7 @@ func (s *authService) resolve(ctx context.Context, token string) (p *principal, 
 			IsAdmin:           su.IsAdmin,
 			PasswordTemporary: su.PasswordTemporary,
 			Language:          su.Language,
+			Profile:           su.Profile,
 		},
 		tokenHash: hash,
 	}

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -46,6 +47,56 @@ func TestGuardMember(t *testing.T) {
 	t.Run("outside a guard handler", func(t *testing.T) {
 		_, ok := CallerFrom(t.Context())
 		assert.False(t, ok)
+	})
+}
+
+func TestGuardAdminReader(t *testing.T) {
+	env := newTestEnv(t)
+	handler := env.guard().Member(func(w http.ResponseWriter, req *http.Request) error {
+		c, ok := CallerFrom(req.Context())
+		if !ok {
+			return errors.New("no caller in the context")
+		}
+		httpkit.JSON(w, http.StatusOK, c)
+		return nil
+	})
+	env.mux.Handle("GET /api/v1/test/member", handler)
+	env.mux.Handle("POST /api/v1/test/member", handler)
+
+	_, _, orgID := env.member(t)
+	adminToken := env.login(t, env.adminUser(t), testPassword)
+	header := map[string]string{viewOrganizationHeader: itoa(orgID)}
+
+	t.Run("an admin reads the named organization", func(t *testing.T) {
+		rec := env.doWith(t, http.MethodGet, "/api/v1/test/member", nil, adminToken, header)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var c Caller
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &c))
+		assert.Equal(t, orgID, c.OrganizationID)
+		assert.True(t, c.IsAdmin)
+	})
+
+	t.Run("an admin changes nothing", func(t *testing.T) {
+		rec := env.doWith(t, http.MethodPost, "/api/v1/test/member", nil, adminToken, header)
+		assert.Equal(t, http.StatusForbidden, rec.Code)
+		assert.Equal(t, "admin_read_only", errorCode(t, rec))
+	})
+
+	t.Run("an unknown organization", func(t *testing.T) {
+		for _, value := range []string{"0", "x", "999999999"} {
+			rec := env.doWith(t, http.MethodGet, "/api/v1/test/member", nil, adminToken,
+				map[string]string{viewOrganizationHeader: value})
+			assert.Equal(t, http.StatusNotFound, rec.Code, value)
+		}
+	})
+
+	t.Run("a member cannot read another organization", func(t *testing.T) {
+		login, _, ownOrgID := env.member(t)
+		rec := env.doWith(t, http.MethodGet, "/api/v1/test/member", nil, env.login(t, login, testPassword), header)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var c Caller
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &c))
+		assert.Equal(t, ownOrgID, c.OrganizationID, "the header of a member is ignored")
 	})
 }
 

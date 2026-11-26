@@ -8,7 +8,8 @@ Organizations, users, the admin, logins, and sessions. `CONTEXT.md` defines the 
 | `auth_service.go`         | Login, session resolve and extension, logout, password change.       |
 | `admin_service.go`        | Organizations and their users, as the admin manages them; `CreateAdmin`. |
 | `guard.go`                | `Guard`: the session cookie, the access levels, `Member`, `CallerFrom`. |
-| `auth_handler.go`         | `/api/v1/auth/*`: login, logout, me, password.                       |
+| `auth_handler.go`         | `/api/v1/auth/*`: login, logout, me, password, profile.              |
+| `profile.go`              | The profile rules and the profile change.                            |
 | `admin_handler.go`        | `/api/v1/admin/*`: list, create, deactivate, reactivate, reset password. |
 | `passwords.go`            | bcrypt, the password rules, temporary passwords, the login rule.     |
 | `errors.go`               | The rule errors and their HTTP status.                               |
@@ -36,7 +37,11 @@ the user with `CallerFrom`.
   `logout` use it.
 - `accessUser`: a session with a password the user chose.
 - `accessMember`: as `accessUser`, and the user is a member of an organization. An admin gets
-  403 `forbidden`.
+  403 `forbidden`, except as a reader (see below).
+- An admin who sends the `X-Organization-Id` header passes an `accessMember` route as a reader
+  of that organization. Only `GET` and `HEAD` pass; another method gets 403 `admin_read_only`.
+  An unknown organization gets 404 `not_found`. `CallerFrom` then gives that organization and
+  `IsAdmin` true. The guard ignores the header of a member.
 - `accessAdmin`: as `accessUser`, and the user is an admin.
 
 ## Login rules

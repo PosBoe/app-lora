@@ -21,6 +21,7 @@ func registerAuthHandler(mux *http.ServeMux, h *authHandler) {
 	mux.Handle("POST /api/v1/auth/logout", m.wrap(accessTemporary, h.logout))
 	mux.Handle("GET /api/v1/auth/me", m.wrap(accessTemporary, h.me))
 	mux.Handle("POST /api/v1/auth/password", m.wrap(accessTemporary, h.password))
+	mux.Handle("PUT /api/v1/auth/profile", m.wrap(accessMember, h.profile))
 }
 
 type loginRequest struct {
@@ -36,7 +37,18 @@ type meResponse struct {
 	IsAdmin           bool                     `json:"is_admin"`
 	PasswordTemporary bool                     `json:"password_temporary"`
 	Language          string                   `json:"language"`
+	Profile           profileResponse          `json:"profile"`
 	Organization      *organizationRefResponse `json:"organization"`
+}
+
+// profileResponse is the profile of the logged-in user. A null field is not
+// filled in yet. Complete is true when every field is filled in.
+type profileResponse struct {
+	FirstName *string `json:"first_name"`
+	LastName  *string `json:"last_name"`
+	Email     *string `json:"email"`
+	Phone     *string `json:"phone"`
+	Complete  bool    `json:"complete"`
 }
 
 type organizationRefResponse struct {
@@ -51,6 +63,13 @@ func newMeResponse(u currentUser) meResponse {
 		IsAdmin:           u.IsAdmin,
 		PasswordTemporary: u.PasswordTemporary,
 		Language:          u.Language,
+		Profile: profileResponse{
+			FirstName: u.Profile.FirstName,
+			LastName:  u.Profile.LastName,
+			Email:     u.Profile.Email,
+			Phone:     u.Profile.Phone,
+			Complete:  u.Profile.complete(),
+		},
 	}
 	if u.Organization != nil {
 		resp.Organization = &organizationRefResponse{ID: u.Organization.ID, Name: u.Organization.Name}
@@ -101,5 +120,28 @@ func (h *authHandler) password(w http.ResponseWriter, req *http.Request) error {
 		return err
 	}
 	httpkit.NoContent(w)
+	return nil
+}
+
+// profileRequest is a profile change. Phone is +373 and 8 digits; spaces and
+// dashes are ignored.
+type profileRequest struct {
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone"`
+	Language  string `json:"language"`
+}
+
+func (h *authHandler) profile(w http.ResponseWriter, req *http.Request) error {
+	var in profileRequest
+	if err := httpkit.DecodeJSON(w, req, &in); err != nil {
+		return err
+	}
+	next, err := h.auth.updateProfile(req.Context(), principalFrom(req.Context()), profileInput(in))
+	if err != nil {
+		return err
+	}
+	httpkit.JSON(w, http.StatusOK, newMeResponse(next))
 	return nil
 }

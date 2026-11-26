@@ -99,6 +99,12 @@ func (e *testEnv) adminUser(t *testing.T) string {
 // token is sent as the session cookie.
 func (e *testEnv) do(t *testing.T, method, path string, body any, token string) *httptest.ResponseRecorder {
 	t.Helper()
+	return e.doWith(t, method, path, body, token, nil)
+}
+
+// doWith is do with extra request headers.
+func (e *testEnv) doWith(t *testing.T, method, path string, body any, token string, headers map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -108,6 +114,9 @@ func (e *testEnv) do(t *testing.T, method, path string, body any, token string) 
 	req := httptest.NewRequest(method, path, reader)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
 	if token != "" {
 		req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token})
