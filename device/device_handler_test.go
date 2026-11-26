@@ -3,6 +3,7 @@ package device
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -128,14 +129,6 @@ func TestListDevices(t *testing.T) {
 	archived := env.device(t, org, deviceRequest{DevEUI: randomDevEUI(), Name: "Vechi", DeviceModelID: gas.ID})
 	env.do(t, org, http.MethodPost, devicePath(archived.ID, "/archive"), nil)
 
-	names := func(r listResponse) []string {
-		out := make([]string, len(r.Devices))
-		for i, d := range r.Devices {
-			out[i] = d.Name
-		}
-		return out
-	}
-
 	t.Run("live devices by name, with the total", func(t *testing.T) {
 		r := env.list(t, org, "")
 		assert.Equal(t, []string{"Bloc A", "bloc b", "Cazangerie"}, names(r))
@@ -172,6 +165,27 @@ func TestListDevices(t *testing.T) {
 		assert.Empty(t, r.Devices)
 		assert.Zero(t, r.Total)
 	})
+}
+
+// names returns the device names of a list answer, in order.
+func names(r listResponse) []string {
+	out := make([]string, len(r.Devices))
+	for i, d := range r.Devices {
+		out[i] = d.Name
+	}
+	return out
+}
+
+func TestSearchFoldsCyrillicCase(t *testing.T) {
+	env := newTestEnv(t)
+	org := env.organization(t)
+	m := env.model(t, org, "Axioma", "Qalcosonic W1")
+	env.device(t, org, deviceRequest{DevEUI: randomDevEUI(), Name: "Кв. 12 · ХВС", DeviceModelID: m.ID,
+		Address: "ул. Дачия 10"})
+
+	for _, q := range []string{"кв. 12", "КВ. 12", "дачия", "ХВС"} {
+		assert.Equal(t, []string{"Кв. 12 · ХВС"}, names(env.list(t, org, "q="+url.QueryEscape(q))), q)
+	}
 }
 
 func TestArchiveDevices(t *testing.T) {

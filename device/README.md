@@ -134,6 +134,10 @@ transaction. Both take the file as a text/csv body, which an HTML form cannot se
 `pg_trgm` index. A search text matches any part of it. A search text that is a DevEUI with
 separators loses the separators first.
 
+The column folds case with the `pg_c_utf8` collation, not with the default collation of the
+database. Under the `C` locale the default `lower()` changes only ASCII letters, so a Cyrillic
+search would be case-sensitive. Go lowers the search text with the same Unicode rules.
+
 ## Tests
 
 The tests use the test database through `pkg/pgtest`, so they skip under `-short`. Run them
