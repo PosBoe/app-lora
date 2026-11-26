@@ -27,6 +27,14 @@ var em300DIChannels = map[[2]byte]int{
 	{0x05, 0x00}: 1,  // GPIO state
 	{0x05, 0xC8}: 4,  // pulse count, uint32 LE
 	{0x20, 0xCE}: 13, // history record
+	// The device information channels. The device sends them after it
+	// powers on, and they can come before the readings.
+	{0xFF, 0x01}: 1, // IPSO version
+	{0xFF, 0x09}: 2, // hardware version
+	{0xFF, 0x0A}: 2, // firmware version
+	{0xFF, 0x0B}: 1, // power on
+	{0xFF, 0x0F}: 1, // device class
+	{0xFF, 0x16}: 8, // serial number
 }
 
 // Decode reads the battery and the live pulse count. An unknown channel

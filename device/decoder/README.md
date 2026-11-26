@@ -30,6 +30,7 @@ and the admin assigns one to a device model (`device/DESIGN.md` D3).
 The layout follows the Milesight codec in the TTN device repository: channel id, channel type,
 value. The decoder reads the battery (`0x01 0x75`, %) and the live pulse count (`0x05 0xC8`,
 uint32 little-endian). It skips the other known channels, including history records
-(`0x20 0xCE`), and stops at an unknown channel. A battery at 10 % or less raises low battery.
+(`0x20 0xCE`) and the device information channels (`0xFF …`) that a device sends after it powers
+on, and stops at an unknown channel. A battery at 10 % or less raises low battery.
 Milesight notes that a later firmware changes the pulse definition: check new firmware against
 real uplinks.
