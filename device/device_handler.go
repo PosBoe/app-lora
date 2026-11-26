@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/waneock/app-lora/core"
+	"github.com/waneock/app-lora/device/decoder"
 	"github.com/waneock/app-lora/pkg/httpkit"
 )
 
@@ -61,6 +62,21 @@ type modelRefResponse struct {
 	Vendor     string `json:"vendor"`
 	Model      string `json:"model"`
 	HasDecoder bool   `json:"has_decoder"`
+	// DecoderName is the name of the decoder of the model, or null.
+	DecoderName *string `json:"decoder_name"`
+}
+
+// decoderName returns the name of the decoder with id. An ID that this
+// release does not know keeps the ID as its name.
+func decoderName(id *string) *string {
+	if id == nil {
+		return nil
+	}
+	if d, ok := decoder.Get(*id); ok {
+		name := d.Name()
+		return &name
+	}
+	return id
 }
 
 func newDeviceResponse(d *device) deviceResponse {
@@ -74,7 +90,8 @@ func newDeviceResponse(d *device) deviceResponse {
 		DevEUI: d.DevEUI,
 		Name:   d.Name,
 		DeviceModel: modelRefResponse{
-			ID: d.DeviceModelID, Vendor: d.Vendor, Model: d.Model, HasDecoder: d.HasDecoder,
+			ID: d.DeviceModelID, Vendor: d.Vendor, Model: d.Model,
+			HasDecoder: d.Decoder != nil, DecoderName: decoderName(d.Decoder),
 		},
 		ActiveAlarms: nonNil(d.ActiveAlarms),
 		MeterType:    d.MeterType,
