@@ -90,8 +90,8 @@ describe('OrganizationsPage', () => {
 
     await wrapper.get('[data-test="organization-add"]').trigger('click')
     await flushPromises()
-    const nameInput = byTest('organization-name-input')?.querySelector('input')
-    const loginInput = byTest('organization-login-input')?.querySelector('input')
+    const nameInput = byTest('organization-name-input') as HTMLInputElement | null
+    const loginInput = byTest('organization-login-input') as HTMLInputElement | null
     nameInput!.value = 'Apă Canal'
     nameInput!.dispatchEvent(new Event('input'))
     loginInput!.value = 'apa'

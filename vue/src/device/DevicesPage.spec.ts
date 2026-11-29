@@ -16,7 +16,13 @@ const device: Device = {
   id: 7,
   dev_eui: '70b3d57ed0001234',
   name: 'Bloc A',
-  device_model: { id: 3, vendor: 'Milesight', model: 'EM300-DI', has_decoder: false },
+  device_model: {
+    id: 3,
+    vendor: 'Milesight',
+    model: 'EM300-DI',
+    has_decoder: false,
+    decoder_name: null,
+  },
   meter_type: 'water',
   address: 'str. Mare 1',
   note: null,
@@ -60,10 +66,11 @@ describe('DevicesPage', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-test="device-row-name"]').text()).toBe('Bloc A')
+    expect(wrapper.get('[data-test="device-row-name"]').attributes('href')).toBe('/devices/7')
     expect(wrapper.text()).toContain('70B3D57ED0001234')
     expect(wrapper.text()).toContain('Milesight EM300-DI')
     expect(wrapper.text()).toContain('Apă')
-    expect(wrapper.get('[data-test="devices-total"]').text()).toBe('(1)')
+    expect(wrapper.get('[data-test="page-count"]').text()).toBe('1')
   })
 
   it('shows the empty state for an organization with no device', async () => {
@@ -110,14 +117,38 @@ describe('DevicesPage', () => {
     const wrapper = mountApp(DevicesPage, { attachTo: document.body })
     await flushPromises()
 
-    expect(wrapper.get('[data-test="unmatched-summary"]').text()).toContain('1 DevEUI-uri')
+    expect(wrapper.get('[data-test="unmatched-summary"]').text()).toContain('1 DevEUI trimit date')
     await wrapper.get('[data-test="unmatched-toggle"]').trigger('click')
     await wrapper.get('[data-test="unmatched-add-70b3d57ed0009999"]').trigger('click')
     await flushPromises()
 
-    const input = document.body.querySelector<HTMLInputElement>('[data-test="dev-eui-input"] input')
+    const input = document.body.querySelector<HTMLInputElement>('[data-test="dev-eui-input"]')
     expect(input?.value).toBe('70B3D57ED0009999')
     wrapper.unmount()
     document.body.innerHTML = ''
+  })
+
+  it('goes to the last page when the page is past the end', async () => {
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url: string, config) => {
+      if (url === '/unmatched') {
+        return response(200, { dev_euis: [] })
+      }
+      if (url === '/device-groups') {
+        return response(200, { device_groups: [] })
+      }
+      if (url === '/device-models') {
+        return response(200, { device_models: [] })
+      }
+      const page = (config?.params as { page: number }).page
+      return response(200, { devices: page === 2 ? [device] : [], total: 51 })
+    })
+    const wrapper = mountApp(DevicesPage)
+    await wrapper.vm.$router.push({ path: '/', query: { page: '3' } })
+    await vi.waitFor(() => expect(wrapper.vm.$route.query.page).toBe('2'))
+    await flushPromises()
+
+    const lastList = get.mock.calls.filter(([url]) => url === '/devices').at(-1)
+    expect((lastList?.[1]?.params as { page: number }).page).toBe(2)
+    expect(wrapper.get('[data-test="device-row-name"]').text()).toBe('Bloc A')
   })
 })

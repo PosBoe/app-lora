@@ -157,7 +157,7 @@ func citations(t *testing.T, doc string) []citation {
 }
 
 // pathLike reports whether a backticked span names a repository path, and
-// returns it without a trailing :line suffix.
+// returns it without a leading ./ and without a trailing :line suffix.
 func pathLike(s string) (string, bool) {
 	if strings.ContainsAny(s, " *?<>{}$()[]|=,'\"") {
 		return "", false
@@ -166,6 +166,7 @@ func pathLike(s string) (string, bool) {
 		return "", false
 	}
 	s = lineRE.ReplaceAllString(s, "")
+	s = strings.TrimPrefix(s, "./")
 	trimmed := strings.TrimSuffix(s, "/")
 	if !strings.Contains(trimmed, "/") {
 		return "", false

@@ -20,6 +20,7 @@ func TestReadingsAndDecoderAssignment(t *testing.T) {
 	m := env.model(t, org, "Milesight", "EM300-DI")
 	cs := env.integration(t, org, kindChirpStack)
 	w := newDecodeWorker(env.pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w.organizationID = org
 	drain := func(t *testing.T) {
 		t.Helper()
 		for {
@@ -117,6 +118,8 @@ func TestReadingsAndDecoderAssignment(t *testing.T) {
 
 		dev := decode[deviceResponse](t, env.do(t, org, http.MethodGet, devicePath(d.ID, ""), nil), http.StatusOK)
 		assert.True(t, dev.DeviceModel.HasDecoder)
+		require.NotNil(t, dev.DeviceModel.DecoderName)
+		assert.Equal(t, "Milesight EM300-DI", *dev.DeviceModel.DecoderName)
 		assert.Equal(t, []string{"low_battery"}, dev.ActiveAlarms)
 		list := env.list(t, org, "q="+eui)
 		assert.Equal(t, []string{"low_battery"}, list.Devices[0].ActiveAlarms)

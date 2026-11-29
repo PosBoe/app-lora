@@ -55,7 +55,7 @@ describe('DeviceImportPage', () => {
       type: 'application/vnd.ms-excel',
     })
 
-    const input = wrapper.get('[data-test="import-file"] input')
+    const input = wrapper.get('[data-test="import-file"] input[type="file"]')
     Object.defineProperty(input.element, 'files', { value: [file] })
     await input.trigger('change')
     await flushPromises()
@@ -63,10 +63,10 @@ describe('DeviceImportPage', () => {
     expect(post).toHaveBeenCalledWith('/devices/import/preview', file, {
       headers: { 'Content-Type': 'text/csv' },
     })
-    expect(wrapper.get('[data-test="import-totals"]').text()).toContain('1 noi')
+    expect(wrapper.get('[data-test="import-totals"]').text()).toContain('Noi1')
     const statuses = wrapper.findAll('[data-test="import-row-status"]').map((w) => w.text())
     expect(statuses).toEqual(['Nou', 'Eroare'])
-    expect(wrapper.text()).toContain('DevEUI are 16 caractere hex (0–9, A–F).')
+    expect(wrapper.text()).toContain('DevEUI are exact 16 caractere hexazecimale (0–9, A–F).')
 
     await wrapper.get('[data-test="import-submit"]').trigger('click')
     await flushPromises()
@@ -75,7 +75,7 @@ describe('DeviceImportPage', () => {
       headers: { 'Content-Type': 'text/csv' },
     })
     expect(wrapper.get('[data-test="import-result-text"]').text()).toBe(
-      'Am adăugat 1 device-uri, 1 modele noi și 1 grupuri noi.',
+      'Dispozitive create: 1, modele noi: 1, grupuri noi: 1.',
     )
   })
 })

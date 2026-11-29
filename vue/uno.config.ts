@@ -1,14 +1,17 @@
-// UnoCSS configuration. The colors come from src/lib/tokens.ts, which is the one
-// place a value of the app's look is written. Keep the dark selector and the
-// layer names aligned with src/plugins/vuetify.ts and public/layers.css.
+// UnoCSS configuration. The values come from src/lib/tokens.ts, which is the
+// one place a value of the app's look is written. Keep the theme selector and
+// the layer names aligned with src/use/color-theme.ts and public/layers.css.
 import { defineConfig, presetWind4 } from 'unocss'
 
-import { cssVariables, TOKEN_NAMES, type TokenName } from './src/lib/tokens'
+import { COLOR_TOKENS, cssVariables, FONTS, TEXT } from './src/lib/tokens'
 
 // A token is a CSS variable per theme, so a utility follows the theme with no
-// `dark:` pair in markup.
-const colors = Object.fromEntries(
-  TOKEN_NAMES.map((name: TokenName) => [name, `var(--app-${name})`]),
+// `dark:` pair in markup. The token names replace the palette names that they
+// share (red, green, amber), so markup cannot name a raw palette step.
+const colors = Object.fromEntries(COLOR_TOKENS.map((name) => [name, `var(--${name})`]))
+
+const text = Object.fromEntries(
+  Object.entries(TEXT).map(([name, [fontSize, lineHeight]]) => [name, { fontSize, lineHeight }]),
 )
 
 export default defineConfig({
@@ -16,20 +19,25 @@ export default defineConfig({
     presetWind4({
       preflights: { reset: true, theme: 'on-demand' },
       dark: {
-        dark: '.v-theme--dark',
-        light: '.v-theme--light',
+        dark: '[data-theme="dark"]',
+        light: '[data-theme="light"]',
       },
     }),
   ],
-  theme: { colors },
+  theme: {
+    colors,
+    font: FONTS,
+    text,
+    shadow: { pop: 'var(--shadow)' },
+  },
   preflights: [{ getCSS: () => cssVariables() }],
   shortcuts: {
-    // A card or panel shell. Use it in place of v-card.
-    'app-card': 'rounded-lg border border-subtle bg-surface',
-    'app-card-header': 'px-4 py-3 text-base font-medium text-strong border-b border-subtle',
-    'app-card-actions': 'flex justify-end gap-2 p-4',
     // An inline text link.
-    'app-link': 'text-primary underline-offset-2 hover:underline',
+    'app-link': 'text-acc-fg no-underline hover:underline',
+    // A section title inside a page.
+    'app-title': 'text-title font-medium whitespace-nowrap',
+    // A field label.
+    'app-label': 'text-caption text-fg2',
   },
   outputToCssLayers: {
     cssLayerName: (layer) => (layer === 'properties' ? null : `uno-${layer}`),

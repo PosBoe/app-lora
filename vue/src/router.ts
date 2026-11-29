@@ -15,8 +15,12 @@ declare module 'vue-router' {
     public?: boolean
     // admin routes need an admin session.
     admin?: boolean
-    // member routes need a member of an organization; an admin goes home.
+    // member routes need a member of an organization; an admin goes home
+    // unless the admin view is open.
     member?: boolean
+    // writes marks a member route that only changes data, such as the
+    // import. The admin view never opens it.
+    writes?: boolean
   }
 }
 
@@ -49,7 +53,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/devices/import',
     name: 'DeviceImport',
     component: () => import('@/device/DeviceImportPage.vue'),
-    meta: { member: true },
+    meta: { member: true, writes: true },
   },
   {
     path: '/integrations',
@@ -68,6 +72,12 @@ export const routes: RouteRecordRaw[] = [
     name: 'DeviceModels',
     component: () => import('@/device/DeviceModelsPage.vue'),
     meta: { member: true },
+  },
+  {
+    path: '/profile',
+    name: 'Profile',
+    component: () => import('@/core/ProfilePage.vue'),
+    meta: { member: true, writes: true },
   },
   {
     path: '/admin/organizations',
@@ -112,11 +122,12 @@ function homeFor(me: Me): RouteLocationRaw {
 
 // installGuards sends each navigation to a page the session may open:
 // nobody logged in goes to the login page, a temporary password goes to the
-// set-password page, a member never opens an admin page, and an admin never
-// opens a member page.
+// set-password page, a member never opens an admin page, and an admin opens
+// a member page only in the admin view. An admin page ends the admin view.
 export function installGuards(router: Router) {
   router.beforeEach(async (to) => {
     const me = await useSession().load()
+    const adminView = useAdminView()
 
     if (to.meta.public) {
       return to.name === 'Login' && me ? homeFor(me) : true
@@ -133,8 +144,17 @@ export function installGuards(router: Router) {
     if (to.meta.admin && !me.is_admin) {
       return { name: 'Home' }
     }
+    if (!me.is_admin && adminView.readOnly.value) {
+      adminView.exit()
+    }
+    if (to.meta.admin) {
+      adminView.exit()
+    }
     if (to.meta.member && me.is_admin) {
-      return homeFor(me)
+      if (!adminView.readOnly.value) {
+        return homeFor(me)
+      }
+      return to.meta.writes ? { name: 'Home' } : true
     }
     return true
   })

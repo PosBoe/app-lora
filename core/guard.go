@@ -5,12 +5,19 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/waneock/app-lora/pkg/appconf"
 	"github.com/waneock/app-lora/pkg/httpkit"
 )
+
+// viewOrganizationHeader names the organization that an admin reads. Only a
+// member route reads it, and only for an admin. A member's header is ignored.
+const viewOrganizationHeader = "X-Organization-Id"
 
 // sessionCookieName is the name of the session cookie. It is persisted in
 // the browsers of the users, so a rename logs everybody out.
@@ -45,11 +52,14 @@ const (
 )
 
 // Guard resolves the session cookie of a request and enforces the access of
-// a route. Other contexts wrap their routes with Member.
+// a route. Other contexts wrap their routes with Member. It also refuses a
+// write that a browser sends from another site.
 type Guard struct {
 	auth   *authService
 	cookie cookieSettings
-	logger *slog.Logger
+	// siteOrigin is the origin of site.url, such as https://lora.md.
+	siteOrigin string
+	logger     *slog.Logger
 }
 
 // cookieSettings are the attributes of the session cookie.
@@ -58,20 +68,29 @@ type cookieSettings struct {
 	ttl    time.Duration
 }
 
-func newGuard(auth *authService, conf *appconf.Config, logger *slog.Logger) *Guard {
+func newGuard(auth *authService, conf *appconf.Config, logger *slog.Logger) (*Guard, error) {
+	origin := httpkit.Origin(conf.Site.URL)
+	if origin == "" {
+		return nil, errors.New("core: site.url is required: the guard checks the Origin of a write against it")
+	}
 	return &Guard{
 		auth: auth,
 		cookie: cookieSettings{
 			secure: strings.HasPrefix(conf.Site.URL, "https://"),
 			ttl:    conf.Auth.SessionTTL,
 		},
-		logger: logger,
-	}
+		siteOrigin: origin,
+		logger:     logger,
+	}, nil
 }
 
 // Member returns a handler that lets in only a member of an organization
 // whose password is not temporary. fn reads the member with CallerFrom. A
 // returned *httpkit.Error gives its status; any other error answers 500.
+//
+// An admin who names an organization in the X-Organization-Id header also
+// gets in, but only with GET or HEAD. CallerFrom then gives that
+// organization, and IsAdmin is true.
 func (m *Guard) Member(fn func(w http.ResponseWriter, req *http.Request) error) http.Handler {
 	return m.wrap(accessMember, fn)
 }
@@ -85,7 +104,8 @@ func (m *Guard) Admin(fn func(w http.ResponseWriter, req *http.Request) error) h
 // Caller is the user of a request, for a context outside core.
 type Caller struct {
 	UserID int64
-	// OrganizationID is 0 for an admin.
+	// OrganizationID is the organization of a member. For an admin, it is
+	// the organization that the admin reads on a member route, else 0.
 	OrganizationID int64
 	IsAdmin        bool
 }
@@ -117,17 +137,22 @@ func callerOf(p *principal) Caller {
 // principal in the request context, and writes the error of fn.
 func (m *Guard) wrap(level access, fn apiFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if err := m.checkSite(req); err != nil {
+			httpkit.WriteError(w, req, m.logger, toHTTP(err))
+			return
+		}
 		if level != accessPublic {
 			p, err := m.authenticate(w, req)
+			var c Caller
 			if err == nil {
-				err = checkAccess(level, p)
+				c, err = m.callerFor(req, level, p)
 			}
 			if err != nil {
 				httpkit.WriteError(w, req, m.logger, toHTTP(err))
 				return
 			}
 			ctx := context.WithValue(req.Context(), principalKey{}, p)
-			req = req.WithContext(ContextWithCaller(ctx, callerOf(p)))
+			req = req.WithContext(ContextWithCaller(ctx, c))
 		}
 
 		if err := fn(w, req); err != nil {
@@ -155,6 +180,63 @@ func (m *Guard) authenticate(w http.ResponseWriter, req *http.Request) (*princip
 		m.setCookie(w, cookie.Value)
 	}
 	return p, nil
+}
+
+// checkSite refuses a write that a browser sends from another site, as a
+// CSRF defense next to the SameSite cookie. A read passes. A browser that
+// sets Sec-Fetch-Site must say same-origin, or none for a request the user
+// typed. A browser without it must send the Origin of site.url. A request
+// with neither header is not from a browser page, so it passes.
+func (m *Guard) checkSite(req *http.Request) error {
+	switch req.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return nil
+	}
+	if site := req.Header.Get("Sec-Fetch-Site"); site != "" {
+		if site == "same-origin" || site == "none" {
+			return nil
+		}
+		return errCrossSite
+	}
+	if origin := req.Header.Get("Origin"); origin != "" && httpkit.Origin(origin) != m.siteOrigin {
+		return errCrossSite
+	}
+	return nil
+}
+
+// callerFor checks the access level of the route and returns the caller of
+// the request.
+func (m *Guard) callerFor(req *http.Request, level access, p *principal) (Caller, error) {
+	if level == accessMember && p.IsAdmin && req.Header.Get(viewOrganizationHeader) != "" {
+		return m.adminReader(req, p)
+	}
+	if err := checkAccess(level, p); err != nil {
+		return Caller{}, err
+	}
+	return callerOf(p), nil
+}
+
+// adminReader lets an admin read the organization in the
+// X-Organization-Id header. A method other than GET or HEAD gives
+// errAdminReadOnly, and an unknown organization gives errNotFound.
+func (m *Guard) adminReader(req *http.Request, p *principal) (Caller, error) {
+	if p.PasswordTemporary {
+		return Caller{}, errPasswordChangeRequired
+	}
+	if req.Method != http.MethodGet && req.Method != http.MethodHead {
+		return Caller{}, errAdminReadOnly
+	}
+	id, err := strconv.ParseInt(req.Header.Get(viewOrganizationHeader), 10, 64)
+	if err != nil || id <= 0 {
+		return Caller{}, errNotFound
+	}
+	if _, err := newOrganizationRepo(m.auth.pool).selectByID(req.Context(), id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Caller{}, errNotFound
+		}
+		return Caller{}, err
+	}
+	return Caller{UserID: p.ID, OrganizationID: id, IsAdmin: true}, nil
 }
 
 func checkAccess(level access, p *principal) error {

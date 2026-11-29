@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import { newSequence } from '@/lib/sequence'
 
 // MeterType mirrors the devices.meter_type values in device/fields.go.
 export type MeterType = 'water' | 'gas'
@@ -10,7 +11,13 @@ export interface Device {
   id: number
   dev_eui: string
   name: string
-  device_model: { id: number; vendor: string; model: string; has_decoder: boolean }
+  device_model: {
+    id: number
+    vendor: string
+    model: string
+    has_decoder: boolean
+    decoder_name: string | null
+  }
   meter_type: MeterType | null
   address: string | null
   note: string | null
@@ -59,12 +66,12 @@ export function useDeviceList() {
   const loading = shallowRef(false)
   const error = shallowRef<unknown>()
 
-  // latest numbers the requests, so a slow answer to an old filter cannot
-  // replace the answer to the newest one.
-  let latest = 0
+  // A slow answer to an old filter cannot replace the answer to the newest
+  // one.
+  const seq = newSequence()
 
   async function load(filter: DeviceFilter) {
-    const request = ++latest
+    const isLatest = seq.next()
     loading.value = true
     error.value = undefined
     try {
@@ -79,17 +86,17 @@ export function useDeviceList() {
           per_page: filter.perPage,
         },
       })
-      if (request !== latest) {
+      if (!isLatest()) {
         return
       }
       devices.value = data.devices
       total.value = data.total
     } catch (err) {
-      if (request === latest) {
+      if (isLatest()) {
         error.value = err
       }
     } finally {
-      if (request === latest) {
+      if (isLatest()) {
         loading.value = false
       }
     }

@@ -30,11 +30,24 @@ func serveVue(mux *http.ServeMux) {
 	mux.Handle("GET /", newVueHandler(distFS))
 }
 
+// Server timeouts. A request body is at most 2 MiB (a CSV import), so a
+// client that cannot send it in readTimeout is too slow or hostile. No route
+// streams, so an answer that takes longer than writeTimeout is cut.
+const (
+	readHeaderTimeout = 10 * time.Second
+	readTimeout       = 30 * time.Second
+	writeTimeout      = 60 * time.Second
+	idleTimeout       = 2 * time.Minute
+)
+
 func runHTTPServer(lc fx.Lifecycle, conf *appconf.Config, mux *http.ServeMux, logger *slog.Logger) {
 	srv := &http.Server{
 		Addr:              conf.Listen.HTTP,
 		Handler:           mux,
-		ReadHeaderTimeout: 10 * time.Second,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
 	}
 
 	lc.Append(fx.Hook{

@@ -15,6 +15,7 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" database/sql driver
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/lock"
 	"github.com/urfave/cli/v3"
 
 	"github.com/waneock/app-lora/bootstrap"
@@ -105,8 +106,15 @@ func withProvider(fn func(context.Context, *goose.Provider) error) cli.ActionFun
 	}
 }
 
+// newProvider returns the goose provider of the migrations. It takes a
+// PostgreSQL advisory lock for each run, so two commands that migrate at the
+// same time, such as two instances of one deploy, run one after the other.
 func newProvider(db *sql.DB, fsys fs.FS) (*goose.Provider, error) {
-	return goose.NewProvider(goose.DialectPostgres, db, fsys)
+	locker, err := lock.NewPostgresSessionLocker()
+	if err != nil {
+		return nil, err
+	}
+	return goose.NewProvider(goose.DialectPostgres, db, fsys, goose.WithSessionLocker(locker))
 }
 
 func printResults(results []*goose.MigrationResult) {

@@ -28,44 +28,47 @@ function submit() {
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="440">
-    <form class="app-card" data-test="organization-create-dialog" @submit.prevent="submit">
-      <div class="app-card-header">{{ $t('organizations.createTitle') }}</div>
-      <div class="flex flex-col gap-4 p-4">
-        <v-text-field
-          v-model="name"
-          :label="$t('organizations.name')"
-          autofocus
-          density="compact"
-          variant="outlined"
-          hide-details
-          data-test="organization-name-input"
-        />
-        <v-text-field
-          v-model="login"
-          :label="$t('organizations.login')"
-          :hint="$t('organizations.loginHint')"
-          persistent-hint
-          autocomplete="off"
-          density="compact"
-          variant="outlined"
-          data-test="organization-login-input"
-        />
-        <p v-if="error" class="text-error" data-test="organization-create-error">{{ error }}</p>
-      </div>
-      <div class="app-card-actions pt-0">
-        <v-btn variant="text" @click="open = false">{{ $t('common.cancel') }}</v-btn>
-        <v-btn
-          type="submit"
-          variant="flat"
-          color="primary"
-          :loading="loading"
-          :disabled="!name.trim() || !login.trim()"
-          data-test="organization-create-submit"
-        >
-          {{ $t('organizations.createSubmit') }}
-        </v-btn>
-      </div>
-    </form>
-  </v-dialog>
+  <UiDialog
+    v-model="open"
+    :title="$t('organizations.createTitle')"
+    form
+    data-test="organization-create-dialog"
+    @submit="submit"
+  >
+    <UiField :label="$t('organizations.name')">
+      <UiInput v-model="name" inset autofocus data-test="organization-name-input" />
+    </UiField>
+    <UiField :label="$t('organizations.userLogin')" :hint="$t('organizations.loginHint')">
+      <UiInput
+        v-model="login"
+        inset
+        mono
+        autocomplete="off"
+        spellcheck="false"
+        data-test="organization-login-input"
+      />
+    </UiField>
+    <div
+      v-if="error"
+      class="rounded-md bg-red-bg px-[11px] py-2 text-note text-red"
+      data-test="organization-create-error"
+    >
+      {{ error }}
+    </div>
+    <template #actions>
+      <UiButton variant="outline" size="lg" @click="open = false">
+        {{ $t('common.cancel') }}
+      </UiButton>
+      <UiButton
+        type="submit"
+        variant="primary"
+        size="lg"
+        :loading="loading"
+        :disabled="!name.trim() || !login.trim()"
+        data-test="organization-create-submit"
+      >
+        {{ $t('organizations.createSubmit') }}
+      </UiButton>
+    </template>
+  </UiDialog>
 </template>

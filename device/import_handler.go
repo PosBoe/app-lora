@@ -100,7 +100,7 @@ func (h *importHandler) commit(w http.ResponseWriter, req *http.Request, orgID i
 
 func (h *importHandler) template(w http.ResponseWriter, _ *http.Request, _ int64) error {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="lora-devices.csv"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="impuls-devices.csv"`)
 	_, _ = io.WriteString(w, importTemplate)
 	return nil
 }

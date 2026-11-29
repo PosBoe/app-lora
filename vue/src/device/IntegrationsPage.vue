@@ -7,6 +7,8 @@ import { useIntegrations, type Integration, type IntegrationKind } from './use-i
 
 const { t, te } = useI18n()
 const { language } = useLanguage()
+const { readOnly } = useAdminView()
+const toast = useToast()
 const errorMessage = useErrorMessage()
 const { integrations, loading, error, reload, create, rename, regenerate, remove } =
   useIntegrations()
@@ -40,15 +42,30 @@ function openDialog(i?: Integration) {
 
 const secretOpen = shallowRef(false)
 const secretKind = shallowRef<IntegrationKind>('chirpstack')
+const secretName = shallowRef('')
 const secretURL = shallowRef('')
 const secret = shallowRef('')
+const secretFresh = shallowRef(true)
 
-function showSecret(i: Integration, value: string) {
+function showSecret(i: Integration, value: string, fresh: boolean) {
   secretKind.value = i.kind
+  secretName.value = i.name
   secretURL.value = i.ingest_url
   secret.value = value
+  secretFresh.value = fresh
   secretOpen.value = true
 }
+
+// statusTone is the dot of an integration: red after an error, muted before
+// the first uplink, else green.
+function statusTone(i: Integration): 'red' | 'muted' | 'green' {
+  if (i.last_error) {
+    return 'red'
+  }
+  return i.last_uplink_at ? 'green' : 'muted'
+}
+
+const numbers = computed(() => new Intl.NumberFormat(language.value === 'ru' ? 'ru-MD' : 'ro-MD'))
 
 async function submit(name: string, kind: IntegrationKind) {
   saving.value = true
@@ -60,7 +77,7 @@ async function submit(name: string, kind: IntegrationKind) {
     } else {
       const created = await create(name, kind)
       dialogOpen.value = false
-      showSecret(created.integration, created.secret)
+      showSecret(created.integration, created.secret, true)
     }
   } catch (err) {
     dialogError.value = errorMessage(err)
@@ -95,10 +112,11 @@ async function confirm() {
     if (p.kind === 'regenerate') {
       const value = await regenerate(p.integration.id)
       confirmOpen.value = false
-      showSecret(p.integration, value)
+      showSecret(p.integration, value, false)
     } else {
       await remove(p.integration.id)
       confirmOpen.value = false
+      toast.show(t('integrations.deleted'))
     }
   } catch (err) {
     confirmError.value = errorMessage(err)
@@ -109,87 +127,113 @@ async function confirm() {
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-5xl flex-col gap-6 p-6">
-    <div class="flex items-center justify-between">
-      <div>
-        <div class="text-lg font-medium text-strong">{{ $t('integrations.title') }}</div>
-        <p class="text-muted">{{ $t('integrations.intro') }}</p>
-      </div>
-      <v-btn
-        variant="flat"
-        color="primary"
-        size="small"
-        prepend-icon="mdi-plus"
+  <div class="flex flex-col">
+    <PageHeader :title="$t('integrations.title')">
+      <UiButton
+        v-if="!readOnly"
+        variant="primary"
         data-test="integration-add"
         @click="openDialog()"
       >
         {{ $t('integrations.add') }}
-      </v-btn>
+      </UiButton>
+    </PageHeader>
+
+    <div v-if="error" class="flex items-center gap-3 px-5 py-4">
+      <span class="text-red">{{ errorMessage(error) }}</span>
+      <UiButton variant="ghost" size="sm" @click="reload">{{ $t('common.retry') }}</UiButton>
     </div>
 
-    <v-progress-linear v-if="loading && !integrations.length" indeterminate color="primary" />
-
-    <div v-if="error" class="app-card flex items-center gap-3 p-4">
-      <span class="text-error">{{ errorMessage(error) }}</span>
-      <v-btn size="small" variant="text" @click="reload">{{ $t('common.retry') }}</v-btn>
-    </div>
-
-    <div
+    <PageEmpty
       v-else-if="!loading && !integrations.length"
-      class="app-card p-10 text-center text-muted"
+      :title="$t('integrations.emptyTitle')"
+      :text="$t('integrations.empty')"
       data-test="integrations-empty"
     >
-      {{ $t('integrations.empty') }}
-    </div>
+      <UiButton v-if="!readOnly" variant="primary" size="lg" @click="openDialog()">
+        {{ $t('integrations.add') }}
+      </UiButton>
+    </PageEmpty>
 
-    <div v-for="i in integrations" :key="i.id" class="app-card" :data-test="`integration-${i.id}`">
-      <div class="app-card-header flex items-center justify-between gap-4">
-        <span class="flex items-center gap-2">
-          <span data-test="integration-title">{{ i.name }}</span>
-          <v-chip size="x-small" variant="tonal">{{ $t(`integrations.kinds.${i.kind}`) }}</v-chip>
-        </span>
-        <v-menu location="bottom end">
-          <template #activator="{ props: menu }">
-            <v-btn v-bind="menu" icon="mdi-dots-vertical" size="small" variant="text" />
-          </template>
-          <v-list density="compact">
-            <v-list-item
-              prepend-icon="mdi-pencil"
-              :title="$t('integrations.rename')"
-              @click="openDialog(i)"
-            />
-            <v-list-item
-              prepend-icon="mdi-key-change"
-              :title="$t('integrations.regenerate')"
-              data-test="integration-regenerate"
-              @click="ask({ kind: 'regenerate', integration: i })"
-            />
-            <v-list-item
-              prepend-icon="mdi-delete-outline"
-              :title="$t('integrations.delete')"
-              data-test="integration-delete"
-              @click="ask({ kind: 'delete', integration: i })"
-            />
-          </v-list>
-        </v-menu>
+    <div v-else class="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-3.5 p-5">
+      <div
+        v-for="i in integrations"
+        :key="i.id"
+        class="flex min-w-0 flex-col rounded-[10px] border border-solid border-line bg-bg2"
+        :data-test="`integration-${i.id}`"
+      >
+        <div class="flex items-center gap-2 px-4 pb-2.5 pt-3.5">
+          <UiDot :tone="statusTone(i)" />
+          <span class="min-w-0 truncate text-title font-semibold" data-test="integration-title">
+            {{ i.name }}
+          </span>
+          <UiChip :tone="i.kind === 'ttn' ? 'amber' : 'acc'">
+            {{ $t(`integrations.kindShort.${i.kind}`) }}
+          </UiChip>
+        </div>
+        <div
+          class="mx-4 flex items-center gap-1.5 rounded-md border border-solid border-line bg-bg px-2 py-1.5"
+        >
+          <span class="min-w-0 flex-1 truncate font-mono text-chip text-fg2">{{
+            i.ingest_url
+          }}</span>
+          <UiCopyButton :value="i.ingest_url" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 px-4 py-3">
+          <div>
+            <div class="text-caption text-fg3">{{ $t('integrations.lastUplink') }}</div>
+            <div class="mt-0.5" data-test="integration-last-uplink">
+              <span v-if="i.last_uplink_at">{{ time(i.last_uplink_at) }}</span>
+              <span v-else class="text-amber">{{ $t('integrations.noUplinkYet') }}</span>
+            </div>
+          </div>
+          <div>
+            <div class="text-caption text-fg3">{{ $t('integrations.recent') }}</div>
+            <div class="mt-0.5 tabular-nums" data-test="integration-recent">
+              {{
+                $t('integrations.uplinkCount', { n: numbers.format(i.uplinks_24h) }, i.uplinks_24h)
+              }}
+            </div>
+          </div>
+        </div>
+        <div
+          v-if="i.last_error"
+          class="mx-4 mb-3 rounded-md bg-red-bg px-[11px] py-[9px]"
+          data-test="integration-last-error"
+        >
+          <div class="flex justify-between gap-2 text-caption">
+            <span class="font-mono font-semibold text-red">{{ i.last_error.code }}</span>
+            <span class="text-fg3">{{ time(i.last_error.at) }}</span>
+          </div>
+          <div class="mt-1 text-note text-fg">{{ lastErrorText(i) }}</div>
+        </div>
+        <div class="flex-1" />
+        <div v-if="!readOnly" class="flex gap-0.5 border-t border-t-solid border-line px-2.5 py-2">
+          <UiButton variant="ghost" size="sm" class="h-[26px]! font-normal" @click="openDialog(i)">
+            {{ $t('integrations.rename') }}
+          </UiButton>
+          <UiButton
+            variant="ghost"
+            size="sm"
+            class="h-[26px]! font-normal"
+            data-test="integration-regenerate"
+            @click="ask({ kind: 'regenerate', integration: i })"
+          >
+            {{ $t('integrations.regenerate') }}
+          </UiButton>
+          <div class="flex-1" />
+          <UiButton
+            variant="ghost"
+            size="sm"
+            danger
+            class="h-[26px]! font-normal"
+            data-test="integration-delete"
+            @click="ask({ kind: 'delete', integration: i })"
+          >
+            {{ $t('integrations.delete') }}
+          </UiButton>
+        </div>
       </div>
-      <dl class="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-2 p-4 text-body">
-        <dt class="text-muted">{{ $t('integrations.url') }}</dt>
-        <dd class="truncate font-mono text-sm">{{ i.ingest_url }}</dd>
-        <dt class="text-muted">{{ $t('integrations.lastUplink') }}</dt>
-        <dd data-test="integration-last-uplink">
-          <span v-if="i.last_uplink_at">{{ time(i.last_uplink_at) }}</span>
-          <span v-else class="text-warning">{{ $t('integrations.noUplinkYet') }}</span>
-        </dd>
-        <dt class="text-muted">{{ $t('integrations.recent') }}</dt>
-        <dd data-test="integration-recent">{{ i.uplinks_24h }}</dd>
-        <template v-if="i.last_error">
-          <dt class="text-muted">{{ $t('integrations.lastError') }}</dt>
-          <dd class="text-error" data-test="integration-last-error">
-            {{ time(i.last_error.at) }} — {{ lastErrorText(i) }}
-          </dd>
-        </template>
-      </dl>
     </div>
 
     <IntegrationDialog
@@ -204,26 +248,30 @@ async function confirm() {
     <IntegrationSecretDialog
       v-model="secretOpen"
       :kind="secretKind"
+      :name="secretName"
       :url="secretURL"
       :secret="secret"
+      :fresh="secretFresh"
     />
 
     <ConfirmDialog
       v-model="confirmOpen"
       :title="
-        pending?.kind === 'delete' ? $t('integrations.delete') : $t('integrations.regenerate')
-      "
-      :text="
         pending
-          ? $t(
-              pending.kind === 'delete'
-                ? 'integrations.deleteConfirm'
-                : 'integrations.regenerateConfirm',
-              { name: pending.integration.name },
-            )
+          ? pending.kind === 'delete'
+            ? $t('integrations.deleteTitle', { name: pending.integration.name })
+            : $t('integrations.regenerateTitle')
           : ''
       "
-      :confirm-text="$t('common.confirm')"
+      :text="
+        pending?.kind === 'delete'
+          ? $t('integrations.deleteConfirm')
+          : $t('integrations.regenerateConfirm')
+      "
+      :confirm-text="
+        pending?.kind === 'delete' ? $t('integrations.delete') : $t('integrations.regenerateSubmit')
+      "
+      danger
       :loading="confirming"
       :error="confirmError"
       @confirm="confirm"

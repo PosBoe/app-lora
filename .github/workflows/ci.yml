@@ -1,0 +1,80 @@
+# CI runs the same gates as `task test`, `task test:full`, and `task lint`, on every push and
+# pull request. A failed job blocks the merge.
+name: ci
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # Keep it equal to docker-compose.yml: the migrations need PostgreSQL 17.
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: lora
+          POSTGRES_PASSWORD: lora
+          POSTGRES_DB: lora_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lora -d lora_dev"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: arduino/setup-task@v2
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Configs and tools
+        run: |
+          task init
+          task tools
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Test database
+        run: task test:setup
+      - name: Vet
+        run: task test:vet
+      - name: Tests with the test database
+        run: task test:full
+      - name: Lint
+        run: task lint:go
+      - name: Format
+        run: golangci-lint fmt --diff
+
+  vue:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vue
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: vue/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm type-check
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm test:run
+      - run: pnpm component-tags
+      - run: pnpm build-only

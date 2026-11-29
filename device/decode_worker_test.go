@@ -41,6 +41,7 @@ func TestDecodeWorker(t *testing.T) {
 	m := env.model(t, org, "Milesight", "EM300-DI")
 	cs := env.integration(t, org, kindChirpStack)
 	w := newDecodeWorker(env.pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w.organizationID = org
 	decoderID := "milesight_em300_di"
 
 	drain := func(t *testing.T) {
@@ -188,6 +189,37 @@ func TestDecodeWorker(t *testing.T) {
 		assert.Empty(t, alarmsOf(t, d3.ID))
 	})
 
+	t.Run("the sweep replays the alarms that a batch left waiting", func(t *testing.T) {
+		eui := randomDevEUI()
+		d := env.device(t, org, deviceRequest{DevEUI: eui, Name: "waiting", DeviceModelID: m.ID})
+		setDecoder(t, m.ID, &decoderID)
+		send(t, eui, 1, 11, 5, 1) // low battery
+		drain(t)
+		require.Len(t, alarmsOf(t, d.ID), 1)
+
+		// Two workers that each saw the uplinks of the other as pending
+		// leave the device so: marked for a replay, with nothing to decode.
+		_, err := env.pool.Exec(ctx, `UPDATE devices SET alarms_through = NULL WHERE id = $1`, d.ID)
+		require.NoError(t, err)
+		_, err = env.pool.Exec(ctx, `DELETE FROM alarms WHERE device_id = $1`, d.ID)
+		require.NoError(t, err)
+		drain(t)
+		require.Empty(t, alarmsOf(t, d.ID), "a batch does not look at the device")
+
+		for {
+			n, err := w.runSweep(ctx)
+			require.NoError(t, err)
+			if n < sweepBatch {
+				break
+			}
+		}
+		assert.Len(t, alarmsOf(t, d.ID), 1)
+		var through *time.Time
+		require.NoError(t, env.pool.QueryRow(ctx,
+			`SELECT alarms_through FROM devices WHERE id = $1`, d.ID).Scan(&through))
+		assert.NotNil(t, through, "a replayed device leaves the sweep")
+	})
+
 	t.Run("uplinks split across batches still raise their alarm", func(t *testing.T) {
 		eui := randomDevEUI()
 		d := env.device(t, org, deviceRequest{DevEUI: eui, Name: "split", DeviceModelID: m.ID})
@@ -199,6 +231,7 @@ func TestDecodeWorker(t *testing.T) {
 		send(t, eui, 3, 10, 5, 3) // still low
 		small := newDecodeWorker(env.pool, w.logger)
 		small.batch = 1
+		small.organizationID = org
 		for {
 			n, err := small.runOnce(ctx)
 			require.NoError(t, err)
@@ -225,6 +258,24 @@ func TestDecodeWorker(t *testing.T) {
 		require.Len(t, alarms, 1)
 		assert.Equal(t, hour(14), alarms[0].RaisedAt.UTC())
 		assert.Nil(t, alarms[0].ClearedAt, "the earlier uplink does not clear a later alarm")
+	})
+
+	t.Run("a worker for one organization leaves the others alone", func(t *testing.T) {
+		other := env.organization(t)
+		om := env.model(t, other, "Milesight", "EM300-DI")
+		ocs := env.integration(t, other, kindChirpStack)
+		eui := randomDevEUI()
+		od := env.device(t, other, deviceRequest{DevEUI: eui, Name: "theirs", DeviceModelID: om.ID})
+		rec := env.ingest(t, chirpStackUpPath, ocs.Secret, "application/json",
+			chirpStackPayload(eui, 1, hour(12), em300Payload(50, 1)))
+		require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+
+		drain(t)
+		var pending bool
+		require.NoError(t, env.pool.QueryRow(ctx,
+			`SELECT decode_pending FROM uplinks WHERE organization_id = $1 AND device_id = $2`,
+			other, od.ID).Scan(&pending))
+		assert.True(t, pending)
 	})
 
 	t.Run("the loop starts and stops", func(t *testing.T) {

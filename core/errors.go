@@ -31,6 +31,14 @@ var (
 	errLoginTaken              = &ruleError{"login_taken", "another user has this login"}
 	errNameRequired            = &ruleError{"name_required", "the organization name is required"}
 	errNotFound                = &ruleError{"not_found", "not found"}
+	errFirstNameRequired       = &ruleError{"first_name_required", "the first name is required"}
+	errLastNameRequired        = &ruleError{"last_name_required", "the last name is required"}
+	errProfileNameTooLong      = &ruleError{"profile_name_too_long", "a name has at most 100 characters"}
+	errEmailInvalid            = &ruleError{"email_invalid", "the email is not valid"}
+	errPhoneInvalid            = &ruleError{"phone_invalid", "the phone is +373 and 8 digits"}
+	errLanguageInvalid         = &ruleError{"language_invalid", "the language is ro or ru"}
+	errAdminReadOnly           = &ruleError{"admin_read_only", "an admin reads an organization and changes none of it"}
+	errCrossSite               = &ruleError{"cross_site_request", "a page of another site cannot send this request"}
 )
 
 // ruleStatus is the HTTP status of each rule error.
@@ -49,6 +57,14 @@ var ruleStatus = map[*ruleError]int{
 	errLoginTaken:              http.StatusConflict,
 	errNameRequired:            http.StatusBadRequest,
 	errNotFound:                http.StatusNotFound,
+	errFirstNameRequired:       http.StatusBadRequest,
+	errLastNameRequired:        http.StatusBadRequest,
+	errProfileNameTooLong:      http.StatusBadRequest,
+	errEmailInvalid:            http.StatusBadRequest,
+	errPhoneInvalid:            http.StatusBadRequest,
+	errLanguageInvalid:         http.StatusBadRequest,
+	errAdminReadOnly:           http.StatusForbidden,
+	errCrossSite:               http.StatusForbidden,
 }
 
 // toHTTP turns a rule error into an *httpkit.Error. It returns any other

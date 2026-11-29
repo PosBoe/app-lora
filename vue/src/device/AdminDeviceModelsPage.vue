@@ -1,19 +1,11 @@
 <script setup lang="ts">
 import { useAdminModels, type AdminModel } from './use-admin-models'
 
-const { t } = useI18n()
+const { language } = useLanguage()
 const errorMessage = useErrorMessage()
 const { models, decoders, loading, error, reload, setDecoder } = useAdminModels()
 
-const headers = computed(() => [
-  { title: t('adminModels.organization'), key: 'organization_name' },
-  { title: t('models.vendor'), key: 'vendor' },
-  { title: t('models.model'), key: 'model' },
-  { title: t('models.devices'), key: 'device_count', align: 'end' as const },
-  { title: t('adminModels.decoder'), key: 'decoder', sortable: false, width: 280 },
-])
-
-const decoderItems = computed(() => decoders.value.map((d) => ({ title: d.name, value: d.id })))
+const decoderItems = computed(() => decoders.value.map((d) => ({ value: d.id, label: d.name })))
 
 const saving = shallowRef<number>()
 const saveError = shallowRef('')
@@ -34,58 +26,103 @@ async function choose(m: AdminModel, decoder: string | null) {
 // few seconds.
 const decoding = computed(() => models.value.some((m) => m.pending_uplinks > 0))
 useIntervalFn(() => decoding.value && reload(), 3000)
+
+// The server gives only the uplinks that still wait. The bar measures them
+// against the most that waited since this page saw the model start.
+const peak = new Map<number, number>()
+watch(models, (list) => {
+  for (const m of list) {
+    if (m.pending_uplinks > 0) {
+      peak.set(m.id, Math.max(peak.get(m.id) ?? 0, m.pending_uplinks))
+    } else {
+      peak.delete(m.id)
+    }
+  }
+})
+
+function progress(m: AdminModel): number {
+  const most = peak.get(m.id) ?? m.pending_uplinks
+  return most ? Math.max(4, Math.round(((most - m.pending_uplinks) / most) * 100)) : 0
+}
+
+const numbers = computed(() => new Intl.NumberFormat(language.value === 'ru' ? 'ru-MD' : 'ro-MD'))
 </script>
 
 <template>
-  <div class="mx-auto max-w-7xl p-6">
-    <div class="app-card">
-      <div class="app-card-header">{{ $t('adminModels.title') }}</div>
-      <p class="px-4 pt-3 text-muted">{{ $t('adminModels.intro') }}</p>
-      <p v-if="saveError" class="px-4 pt-2 text-error" data-test="admin-model-error">
-        {{ saveError }}
-      </p>
+  <div class="flex flex-col">
+    <PageHeader :title="$t('adminModels.title')">
+      <template #title>
+        <span v-if="decoding" class="text-caption text-acc-fg">{{
+          $t('adminModels.decodingAny')
+        }}</span>
+      </template>
+    </PageHeader>
 
-      <div v-if="error" class="flex items-center gap-3 p-4">
-        <span class="text-error">{{ errorMessage(error) }}</span>
-        <v-btn size="small" variant="text" @click="reload">{{ $t('common.retry') }}</v-btn>
-      </div>
+    <p v-if="saveError" class="m-0 px-5 pt-3 text-red" data-test="admin-model-error">
+      {{ saveError }}
+    </p>
 
-      <v-data-table
-        v-else
-        :headers="headers"
-        :items="models"
-        :loading="loading && !models.length"
-        :no-data-text="$t('adminModels.empty')"
-        item-value="id"
-        density="compact"
-        :items-per-page="100"
-        data-test="admin-models-table"
-      >
-        <template #[`item.decoder`]="{ item }">
-          <div class="flex flex-col gap-1 py-1">
-            <v-select
-              :model-value="item.decoder"
-              :items="decoderItems"
-              :placeholder="$t('adminModels.noDecoder')"
-              :loading="saving === item.id"
-              clearable
-              density="compact"
-              variant="outlined"
-              hide-details
-              class="w-64"
-              :data-test="`decoder-select-${item.id}`"
-              @update:model-value="(v: string | null) => choose(item, v)"
-            />
-            <span
-              v-if="item.pending_uplinks"
-              class="text-xs text-muted"
-              :data-test="`decoding-${item.id}`"
-            >
-              {{ $t('adminModels.decoding', { n: item.pending_uplinks }) }}
-            </span>
-          </div>
-        </template>
-      </v-data-table>
+    <div v-if="error" class="flex items-center gap-3 px-5 py-4">
+      <span class="text-red">{{ errorMessage(error) }}</span>
+      <UiButton variant="ghost" size="sm" @click="reload">{{ $t('common.retry') }}</UiButton>
     </div>
+
+    <PageEmpty
+      v-else-if="!loading && !models.length"
+      :title="$t('adminModels.emptyTitle')"
+      :text="$t('adminModels.empty')"
+    />
+
+    <UiTable v-else edge :row="46" data-test="admin-models-table">
+      <thead>
+        <tr>
+          <th>{{ $t('adminModels.organization') }}</th>
+          <th>{{ $t('models.vendor') }}</th>
+          <th>{{ $t('models.model') }}</th>
+          <th class="text-right!">{{ $t('models.devices') }}</th>
+          <th>{{ $t('adminModels.decoder') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="m in models" :key="m.id">
+          <td class="whitespace-nowrap">{{ m.organization_name }}</td>
+          <td class="text-fg2">{{ m.vendor }}</td>
+          <td class="whitespace-nowrap font-medium">{{ m.model }}</td>
+          <td class="text-right tabular-nums text-fg2">{{ m.device_count }}</td>
+          <td class="py-1.5!">
+            <div class="flex flex-wrap items-center gap-3">
+              <UiSelect
+                :model-value="m.decoder"
+                :options="decoderItems"
+                :placeholder="$t('adminModels.noDecoder')"
+                size="sm"
+                class="min-w-[170px]"
+                :disabled="saving === m.id"
+                :aria-label="$t('adminModels.decoder')"
+                :data-test="`decoder-select-${m.id}`"
+                @update:model-value="(v: string | null) => choose(m, v)"
+              />
+              <div
+                v-if="m.pending_uplinks"
+                class="flex items-center gap-2 whitespace-nowrap text-caption text-acc-fg"
+              >
+                <div class="h-1 w-20 overflow-hidden rounded-sm bg-bg3" aria-hidden="true">
+                  <div class="h-full bg-acc" :style="{ width: `${progress(m)}%` }" />
+                </div>
+                <span :data-test="`decoding-${m.id}`">
+                  {{
+                    $t(
+                      'adminModels.decoding',
+                      { n: numbers.format(m.pending_uplinks) },
+                      m.pending_uplinks,
+                    )
+                  }}
+                </span>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </UiTable>
   </div>
 </template>

@@ -16,7 +16,19 @@ export function createAppI18n(language = initialLanguage()) {
     locale: language,
     fallbackLocale: DEFAULT_LANGUAGE,
     messages,
+    pluralRules: { ro: pluralIndex('ro'), ru: pluralIndex('ru') },
   })
+}
+
+// PLURAL_FORMS orders the forms of a plural message: one | few | many. The
+// "other" form of Russian takes the many form.
+const PLURAL_FORMS: Record<string, number> = { one: 0, few: 1, many: 2, other: 2 }
+
+// pluralIndex picks the form of a plural message for a number, by the CLDR
+// rules of the language.
+export function pluralIndex(language: 'ro' | 'ru') {
+  const rules = new Intl.PluralRules(language)
+  return (n: number, forms: number) => Math.min(forms - 1, PLURAL_FORMS[rules.select(n)] ?? 0)
 }
 
 function initialLanguage() {

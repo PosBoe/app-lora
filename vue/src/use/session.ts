@@ -10,7 +10,27 @@ export interface Me {
   is_admin: boolean
   password_temporary: boolean
   language: Language
+  profile: Profile
   organization: { id: number; name: string } | null
+}
+
+// Profile mirrors profileResponse in core/auth_handler.go. A null field is not
+// filled in yet.
+export interface Profile {
+  first_name: string | null
+  last_name: string | null
+  email: string | null
+  phone: string | null
+  complete: boolean
+}
+
+// ProfileInput mirrors profileRequest in core/auth_handler.go.
+export interface ProfileInput {
+  first_name: string
+  last_name: string
+  email: string
+  phone: string
+  language: Language
 }
 
 // useSession is the one session state of the app. `me` is null when nobody
@@ -64,6 +84,12 @@ export const useSession = createGlobalState(() => {
     }
   }
 
+  async function updateProfile(input: ProfileInput): Promise<Me> {
+    const { data } = await api.put<Me>('/auth/profile', input)
+    remember(data)
+    return data
+  }
+
   function remember(next: Me) {
     me.value = next
     loaded = Promise.resolve(next)
@@ -76,5 +102,5 @@ export const useSession = createGlobalState(() => {
     loaded = Promise.resolve(null)
   }
 
-  return { me, load, login, logout, changePassword, forget }
+  return { me, load, login, logout, changePassword, updateProfile, forget }
 })

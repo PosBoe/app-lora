@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/goccy/go-yaml"
+
+	"github.com/waneock/app-lora/pkg/httpkit"
 )
 
 // Config is the root of the YAML configuration file.
@@ -27,7 +29,9 @@ type Config struct {
 
 // SiteConfig is the public address of the application.
 type SiteConfig struct {
-	// URL is the address users open in a browser.
+	// URL is the address users open in a browser: an http or https URL
+	// with a host. The serve command needs it; a maintenance command does
+	// not.
 	URL string `yaml:"url"`
 }
 
@@ -122,6 +126,9 @@ func (c *Config) setDefaults() {
 func (c *Config) validate() error {
 	if c.PG.DSN == "" {
 		return errors.New("pg.dsn is required")
+	}
+	if c.Site.URL != "" && httpkit.Origin(c.Site.URL) == "" {
+		return fmt.Errorf("site.url: got %q, want an http or https URL with a host", c.Site.URL)
 	}
 	if _, err := ParseLogLevel(c.Logging.Level); err != nil {
 		return fmt.Errorf("logging.level: %w", err)

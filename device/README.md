@@ -121,6 +121,10 @@ transaction. Both take the file as a text/csv body, which an HTML form cannot se
   after `devices.alarms_through`, the worker applies them to the active alarms. Else (a decoder
   change, an attach, a late uplink) it deletes the alarms of the device and replays all its
   decoded rows. `alarms_through` null means "replay".
+- Once a minute, and at start, the worker also sweeps: it replays each device with
+  `alarms_through` null, uplinks, and none left to decode. Two server processes can leave a
+  device so, when each saw the uplinks of the other as pending. The sweep locks the device row,
+  so two sweeps never replay one device at once.
 - An alarm clears only on an uplink that reports its kind (`decoder.Result.Reported`).
 - The pulse days are Europe/Chisinau days. The last pulse count of a day is its maximum, because
   a pulse count only increases. The delta of the first day of a range comes from the last count
@@ -134,7 +138,12 @@ transaction. Both take the file as a text/csv body, which an HTML form cannot se
 `pg_trgm` index. A search text matches any part of it. A search text that is a DevEUI with
 separators loses the separators first.
 
+The column folds case with the `pg_c_utf8` collation, not with the default collation of the
+database. Under the `C` locale the default `lower()` changes only ASCII letters, so a Cyrillic
+search would be case-sensitive. Go lowers the search text with the same Unicode rules.
+
 ## Tests
 
-The tests use the test database through `pkg/pgtest`, so they skip under `-short`. Run them
-with `task test:full`, or with `LORA_CONFIG` set to the absolute path of `config/test.yml`.
+The tests use the test database through `pkg/pgtest`. Every test task runs them. Run
+`task up` and `task test:setup` first. To run `go test` directly, set `LORA_CONFIG` to the
+absolute path of `config/test.yml`; without it, the tests skip.

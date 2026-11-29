@@ -3,11 +3,12 @@ defineOptions({ name: 'PageNotFound' })
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl p-6">
-    <div class="app-card p-6 text-center">
-      <div class="text-xl font-medium text-strong">{{ $t('notFound.title') }}</div>
-      <p class="mt-2 text-muted">{{ $t('notFound.text') }}</p>
-      <router-link to="/" class="app-link mt-4 inline-block">{{ $t('notFound.home') }}</router-link>
-    </div>
+  <div
+    class="box-border flex min-h-screen flex-col items-center justify-center gap-2.5 p-6 text-center"
+  >
+    <div class="font-mono text-caption text-fg3">404</div>
+    <div class="text-display font-semibold">{{ $t('notFound.title') }}</div>
+    <div class="text-fg2">{{ $t('notFound.text') }}</div>
+    <router-link to="/" class="mt-2">{{ $t('notFound.home') }}</router-link>
   </div>
 </template>

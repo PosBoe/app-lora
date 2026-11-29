@@ -14,6 +14,7 @@ type sessionUser struct {
 	IsAdmin                 bool
 	PasswordTemporary       bool
 	Language                string
+	Profile                 profile
 	OrganizationID          *int64
 	OrganizationName        *string
 	OrganizationDeactivated bool
@@ -42,12 +43,14 @@ func (r *sessionRepo) selectLive(ctx context.Context, tokenHash []byte, now time
 	s := new(sessionUser)
 	err := r.q.QueryRow(ctx, `
 		SELECT u.id, u.login, u.is_admin, u.password_temporary, u.language,
+			u.first_name, u.last_name, u.email, u.phone,
 			o.id, o.name, o.deactivated_at IS NOT NULL, s.expires_at
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		LEFT JOIN organizations o ON o.id = u.organization_id
 		WHERE s.token_hash = $1 AND s.expires_at > $2`, tokenHash, now,
 	).Scan(&s.UserID, &s.Login, &s.IsAdmin, &s.PasswordTemporary, &s.Language,
+		&s.Profile.FirstName, &s.Profile.LastName, &s.Profile.Email, &s.Profile.Phone,
 		&s.OrganizationID, &s.OrganizationName, &s.OrganizationDeactivated, &s.ExpiresAt)
 	if err != nil {
 		return nil, err

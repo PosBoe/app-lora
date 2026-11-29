@@ -34,6 +34,8 @@ type testEnv struct {
 	admin *adminService
 	conf  *appconf.Config
 	mux   *http.ServeMux
+	// middleware is the Guard of the routes.
+	middleware *Guard
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -49,12 +51,13 @@ func newTestEnv(t *testing.T) *testEnv {
 
 	auth := newAuthService(pool, pw, clk, conf)
 	admin := newAdminService(pool, pw, clk, fixedCounts{})
-	middleware := newGuard(auth, conf, logger)
+	middleware, err := newGuard(auth, conf, logger)
+	require.NoError(t, err)
 	mux := http.NewServeMux()
 	registerAuthHandler(mux, newAuthHandler(auth, middleware))
 	registerAdminHandler(mux, newAdminHandler(admin, middleware))
 
-	return &testEnv{pool: pool, clock: clk, auth: auth, admin: admin, conf: conf, mux: mux}
+	return &testEnv{pool: pool, clock: clk, auth: auth, admin: admin, conf: conf, mux: mux, middleware: middleware}
 }
 
 // uniqueLogin returns a login no other test run uses.
@@ -99,6 +102,12 @@ func (e *testEnv) adminUser(t *testing.T) string {
 // token is sent as the session cookie.
 func (e *testEnv) do(t *testing.T, method, path string, body any, token string) *httptest.ResponseRecorder {
 	t.Helper()
+	return e.doWith(t, method, path, body, token, nil)
+}
+
+// doWith is do with extra request headers.
+func (e *testEnv) doWith(t *testing.T, method, path string, body any, token string, headers map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -108,6 +117,9 @@ func (e *testEnv) do(t *testing.T, method, path string, body any, token string) 
 	req := httptest.NewRequest(method, path, reader)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
 	if token != "" {
 		req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token})
@@ -149,8 +161,7 @@ func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
 
 // guard returns the Guard of the environment, for the member route tests.
 func (e *testEnv) guard() *Guard {
-	conf := e.conf
-	return newGuard(e.auth, conf, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	return e.middleware
 }
 
 // fixedCounts is a DeviceStats with set device counts and no uplinks. The

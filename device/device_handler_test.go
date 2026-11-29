@@ -3,6 +3,7 @@ package device
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -128,14 +129,6 @@ func TestListDevices(t *testing.T) {
 	archived := env.device(t, org, deviceRequest{DevEUI: randomDevEUI(), Name: "Vechi", DeviceModelID: gas.ID})
 	env.do(t, org, http.MethodPost, devicePath(archived.ID, "/archive"), nil)
 
-	names := func(r listResponse) []string {
-		out := make([]string, len(r.Devices))
-		for i, d := range r.Devices {
-			out[i] = d.Name
-		}
-		return out
-	}
-
 	t.Run("live devices by name, with the total", func(t *testing.T) {
 		r := env.list(t, org, "")
 		assert.Equal(t, []string{"Bloc A", "bloc b", "Cazangerie"}, names(r))
@@ -171,6 +164,41 @@ func TestListDevices(t *testing.T) {
 		r := env.list(t, other, "")
 		assert.Empty(t, r.Devices)
 		assert.Zero(t, r.Total)
+	})
+}
+
+// names returns the device names of a list answer, in order.
+func names(r listResponse) []string {
+	out := make([]string, len(r.Devices))
+	for i := range r.Devices {
+		out[i] = r.Devices[i].Name
+	}
+	return out
+}
+
+func TestSearchFoldsCyrillicCase(t *testing.T) {
+	env := newTestEnv(t)
+	org := env.organization(t)
+	m := env.model(t, org, "Axioma", "Qalcosonic W1")
+	env.device(t, org, deviceRequest{DevEUI: randomDevEUI(), Name: "Кв. 12 · ХВС", DeviceModelID: m.ID,
+		Address: "ул. Дачия 10"})
+
+	for _, q := range []string{"кв. 12", "КВ. 12", "дачия", "ХВС"} {
+		assert.Equal(t, []string{"Кв. 12 · ХВС"}, names(env.list(t, org, "q="+url.QueryEscape(q))), q)
+	}
+
+	// The test database folds Cyrillic case under its default collation
+	// too, so the searches above pass on any column. Only pg_c_utf8 folds
+	// it on a server whose locale is C.
+	t.Run("the column folds case with pg_c_utf8", func(t *testing.T) {
+		var expr string
+		err := env.pool.QueryRow(t.Context(), `
+			SELECT pg_get_expr(d.adbin, d.adrelid)
+			FROM pg_attrdef d
+			JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
+			WHERE d.adrelid = 'devices'::regclass AND a.attname = 'search'`).Scan(&expr)
+		require.NoError(t, err)
+		assert.Contains(t, expr, "pg_c_utf8")
 	})
 }
 

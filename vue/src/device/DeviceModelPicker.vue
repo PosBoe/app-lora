@@ -8,9 +8,9 @@ const selected = defineModel<number | null>({ required: true })
 
 const { t } = useI18n()
 const errorMessage = useErrorMessage()
-const { models, loading, create } = useDeviceModels()
+const { models, create } = useDeviceModels()
 
-const items = computed(() => models.value.map((m) => ({ title: modelLabel(m), value: m.id })))
+const items = computed(() => models.value.map((m) => ({ value: m.id, label: modelLabel(m) })))
 
 const createOpen = shallowRef(false)
 const creating = shallowRef(false)
@@ -37,28 +37,26 @@ async function submitCreate(vendor: string, model: string) {
 </script>
 
 <template>
-  <div class="flex items-start gap-2">
-    <v-select
+  <div class="flex min-w-0 flex-col gap-1.5">
+    <div class="flex items-center justify-between gap-2">
+      <span class="app-label">{{ t('devices.model') }}</span>
+      <button
+        type="button"
+        class="cursor-pointer border-none bg-transparent p-0 font-sans text-caption text-acc-fg hover:underline"
+        data-test="model-new"
+        @click="openCreate"
+      >
+        {{ t('models.add') }}
+      </button>
+    </div>
+    <UiSelect
       v-model="selected"
-      :items="items"
-      :label="t('devices.model')"
-      :loading="loading"
-      :no-data-text="t('models.empty')"
-      density="compact"
-      variant="outlined"
-      hide-details
-      class="flex-1 min-w-0"
+      :options="items"
+      :placeholder="items.length ? t('devices.pickModel') : t('models.empty')"
+      inset
+      :aria-label="t('devices.model')"
       data-test="model-select"
     />
-    <v-btn
-      variant="tonal"
-      height="40"
-      prepend-icon="mdi-plus"
-      data-test="model-new"
-      @click="openCreate"
-    >
-      {{ t('models.add') }}
-    </v-btn>
 
     <DeviceModelDialog
       v-model="createOpen"

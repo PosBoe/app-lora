@@ -17,8 +17,8 @@ function apiError(status: number, code: string) {
 }
 
 async function submit(wrapper: ReturnType<typeof mountApp>) {
-  await wrapper.get('[data-test="login-input"] input').setValue('apa')
-  await wrapper.get('[data-test="password-input"] input').setValue('secret-password')
+  await wrapper.get('[data-test="login-input"]').setValue('apa')
+  await wrapper.get('[data-test="password-input"]').setValue('secret-password')
   await wrapper.get('[data-test="login-form"]').trigger('submit')
   await flushPromises()
 }
@@ -29,9 +29,13 @@ describe('LoginPage', () => {
   })
 
   it.each([
-    ['invalid_credentials', 400, 'Loginul sau parola este greșită.'],
-    ['login_locked', 429, 'Prea multe încercări greșite. Încearcă din nou peste câteva minute.'],
-    ['organization_deactivated', 403, 'Accesul este suspendat. Contactați administratorul.'],
+    ['invalid_credentials', 400, 'Login sau parolă greșită.'],
+    ['login_locked', 429, 'Prea multe încercări. Intrarea este blocată pentru 5 minute.'],
+    [
+      'organization_deactivated',
+      403,
+      'Accesul este suspendat: organizația este dezactivată. Contactează administratorul.',
+    ],
   ])('shows the message of %s', async (code, status, message) => {
     vi.spyOn(api, 'post').mockRejectedValue(apiError(status, code))
     const wrapper = mountApp(LoginPage)
@@ -60,6 +64,7 @@ describe('LoginPage', () => {
         is_admin: false,
         password_temporary: true,
         language: 'ro',
+        profile: { first_name: null, last_name: null, email: null, phone: null, complete: false },
         organization: { id: 1, name: 'Apă' },
       }),
     )

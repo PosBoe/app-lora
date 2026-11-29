@@ -1,3 +1,4 @@
+import '@/plugins/fonts'
 import 'virtual:uno.css'
 import '@/styles/index.scss'
 

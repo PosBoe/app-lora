@@ -4,13 +4,9 @@ import { useDeviceGroups, type DeviceGroup } from './use-device-groups'
 
 const { t } = useI18n()
 const errorMessage = useErrorMessage()
+const toast = useToast()
+const { readOnly } = useAdminView()
 const { groups, loading, error, reload, create, rename, remove } = useDeviceGroups()
-
-const headers = computed(() => [
-  { title: t('groups.name'), key: 'name' },
-  { title: t('groups.devices'), key: 'device_count', align: 'end' as const },
-  { title: '', key: 'actions', sortable: false, align: 'end' as const },
-])
 
 // editing is the group the dialog renames, or undefined to create one.
 const editing = shallowRef<DeviceGroup>()
@@ -32,6 +28,7 @@ async function submit(name: string) {
       await rename(editing.value.id, name)
     } else {
       await create(name)
+      toast.show(t('groups.created'))
     }
     dialogOpen.value = false
   } catch (err) {
@@ -61,6 +58,7 @@ async function confirmDelete() {
   try {
     await remove(deleting.value.id)
     deleteOpen.value = false
+    toast.show(t('groups.deleted'))
   } catch (err) {
     deleteError.value = errorMessage(err)
   } finally {
@@ -70,72 +68,75 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl p-6">
-    <div class="app-card">
-      <div class="app-card-header flex items-center justify-between">
-        <span>{{ $t('groups.title') }}</span>
-        <v-btn
-          variant="flat"
-          color="primary"
-          size="small"
-          prepend-icon="mdi-plus"
-          data-test="group-add"
-          @click="openDialog()"
-        >
-          {{ $t('groups.add') }}
-        </v-btn>
-      </div>
+  <div class="flex flex-col">
+    <PageHeader :title="$t('groups.title')">
+      <UiButton v-if="!readOnly" variant="primary" data-test="group-add" @click="openDialog()">
+        {{ $t('groups.add') }}
+      </UiButton>
+    </PageHeader>
 
-      <div v-if="error" class="flex items-center gap-3 p-4">
-        <span class="text-error">{{ errorMessage(error) }}</span>
-        <v-btn size="small" variant="text" @click="reload">{{ $t('common.retry') }}</v-btn>
-      </div>
-
-      <v-data-table
-        v-else
-        :headers="headers"
-        :items="groups"
-        :loading="loading"
-        :no-data-text="$t('groups.empty')"
-        item-value="id"
-        density="compact"
-        :items-per-page="-1"
-        hide-default-footer
-        data-test="groups-table"
-      >
-        <template #[`item.name`]="{ item }">
-          <router-link
-            :to="{ name: 'Home', query: { group: item.id } }"
-            class="app-link"
-            data-test="group-row-name"
-          >
-            {{ item.name }}
-          </router-link>
-        </template>
-        <template #[`item.actions`]="{ item }">
-          <v-btn
-            size="small"
-            variant="text"
-            icon="mdi-pencil"
-            :title="$t('groups.rename')"
-            @click="openDialog(item)"
-          />
-          <v-btn
-            size="small"
-            variant="text"
-            icon="mdi-delete-outline"
-            :title="$t('groups.delete')"
-            :data-test="`group-delete-${item.id}`"
-            @click="askDelete(item)"
-          />
-        </template>
-      </v-data-table>
+    <div v-if="error" class="flex items-center gap-3 px-5 py-4">
+      <span class="text-red">{{ errorMessage(error) }}</span>
+      <UiButton variant="ghost" size="sm" @click="reload">{{ $t('common.retry') }}</UiButton>
     </div>
+
+    <PageEmpty
+      v-else-if="!loading && !groups.length"
+      :title="$t('groups.emptyTitle')"
+      :text="$t('groups.empty')"
+      data-test="groups-empty"
+    >
+      <UiButton v-if="!readOnly" variant="primary" size="lg" @click="openDialog()">
+        {{ $t('groups.add') }}
+      </UiButton>
+    </PageEmpty>
+
+    <UiTable v-else edge hover :row="40" data-test="groups-table">
+      <thead>
+        <tr>
+          <th>{{ $t('groups.name') }}</th>
+          <th class="text-right!">{{ $t('groups.devices') }}</th>
+          <th class="w-[220px]" />
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="g in groups" :key="g.id">
+          <td>
+            <router-link
+              :to="{ name: 'Home', query: { group: g.id } }"
+              class="font-medium text-fg!"
+              data-test="group-row-name"
+            >
+              {{ g.name }}
+            </router-link>
+          </td>
+          <td class="text-right tabular-nums text-fg2">{{ g.device_count }}</td>
+          <td class="whitespace-nowrap text-right">
+            <template v-if="!readOnly">
+              <UiButton variant="ghost" size="sm" class="font-normal" @click="openDialog(g)">
+                {{ $t('groups.rename') }}
+              </UiButton>
+              <UiButton
+                variant="ghost"
+                size="sm"
+                danger
+                class="font-normal"
+                :data-test="`group-delete-${g.id}`"
+                @click="askDelete(g)"
+              >
+                {{ $t('groups.delete') }}
+              </UiButton>
+            </template>
+          </td>
+        </tr>
+      </tbody>
+    </UiTable>
 
     <DeviceGroupDialog
       v-model="dialogOpen"
       :title="editing ? $t('groups.renameTitle') : $t('groups.createTitle')"
       :initial="editing?.name"
+      :submit-text="editing ? undefined : $t('common.create')"
       :loading="saving"
       :error="dialogError"
       @submit="submit"
@@ -143,9 +144,10 @@ async function confirmDelete() {
 
     <ConfirmDialog
       v-model="deleteOpen"
-      :title="$t('groups.delete')"
-      :text="deleting ? $t('groups.deleteConfirm', { name: deleting.name }) : ''"
+      :title="deleting ? $t('groups.deleteTitle', { name: deleting.name }) : ''"
+      :text="$t('groups.deleteConfirm')"
       :confirm-text="$t('groups.delete')"
+      danger
       :loading="deleteBusy"
       :error="deleteError"
       @confirm="confirmDelete"

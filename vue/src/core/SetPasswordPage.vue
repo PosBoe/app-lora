@@ -4,23 +4,44 @@ const session = useSession()
 const errorMessage = useErrorMessage()
 const { t } = useI18n()
 
+// MIN_PASSWORD mirrors the shortest password in core/passwords.go.
+const MIN_PASSWORD = 8
+
 const current = shallowRef('')
 const next = shallowRef('')
 const repeat = shallowRef('')
 const submitting = shallowRef(false)
 const error = shallowRef('')
+// bad names the field with the error, so the field gets a red border.
+const bad = shallowRef<'current' | 'next' | 'repeat' | ''>('')
 
-const mismatch = computed(() => repeat.value !== '' && next.value !== repeat.value)
-
-async function submit() {
+// check returns the first broken rule, before the server is asked.
+function check(): typeof bad.value {
+  if (!current.value) {
+    error.value = t('setPassword.currentRequired')
+    return 'current'
+  }
+  if (next.value.length < MIN_PASSWORD) {
+    error.value = t('setPassword.tooShort')
+    return 'next'
+  }
   if (next.value !== repeat.value) {
     error.value = t('setPassword.mismatch')
+    return 'repeat'
+  }
+  return ''
+}
+
+async function submit() {
+  error.value = ''
+  bad.value = check()
+  if (bad.value) {
     return
   }
   submitting.value = true
-  error.value = ''
   try {
     await session.changePassword(current.value, next.value)
+    useToast().show(t('setPassword.saved'))
     await router.push('/')
   } catch (err) {
     error.value = errorMessage(err)
@@ -28,62 +49,83 @@ async function submit() {
     submitting.value = false
   }
 }
+
+async function signOut() {
+  await session.logout()
+  await router.push({ name: 'Login' })
+}
 </script>
 
 <template>
-  <div class="mx-auto max-w-sm p-6 pt-16">
-    <form class="app-card" data-test="set-password-form" @submit.prevent="submit">
-      <div class="app-card-header">{{ $t('setPassword.title') }}</div>
-
-      <div class="flex flex-col gap-4 p-4">
-        <p class="text-muted">{{ $t('setPassword.intro') }}</p>
-        <v-text-field
+  <div class="box-border flex min-h-screen items-center justify-center p-6">
+    <form
+      class="flex w-full max-w-[360px] flex-col gap-3.5"
+      data-test="set-password-form"
+      @submit.prevent="submit"
+    >
+      <div class="mb-2">
+        <h1 class="m-0 text-display font-semibold tracking-[-0.01em]">
+          {{ $t('setPassword.title') }}
+        </h1>
+        <div class="mt-1.5 text-fg2">{{ $t('setPassword.intro') }}</div>
+      </div>
+      <UiField :label="$t('setPassword.current')">
+        <UiInput
           v-model="current"
-          :label="$t('setPassword.current')"
+          size="lg"
           type="password"
           autocomplete="current-password"
-          density="compact"
-          variant="outlined"
-          hide-details
+          :error="bad === 'current'"
           data-test="current-input"
         />
-        <v-text-field
+      </UiField>
+      <UiField :label="$t('setPassword.next')" :hint="$t('setPassword.rule')">
+        <UiInput
           v-model="next"
-          :label="$t('setPassword.next')"
-          :hint="$t('setPassword.rule')"
-          persistent-hint
+          size="lg"
           type="password"
           autocomplete="new-password"
-          density="compact"
-          variant="outlined"
+          :error="bad === 'next'"
           data-test="next-input"
         />
-        <v-text-field
+      </UiField>
+      <UiField :label="$t('setPassword.repeat')">
+        <UiInput
           v-model="repeat"
-          :label="$t('setPassword.repeat')"
-          :error-messages="mismatch ? $t('setPassword.mismatch') : undefined"
+          size="lg"
           type="password"
           autocomplete="new-password"
-          density="compact"
-          variant="outlined"
+          :error="bad === 'repeat'"
           data-test="repeat-input"
         />
-        <p v-if="error" class="text-error" data-test="set-password-error">{{ error }}</p>
+      </UiField>
+      <div
+        v-if="error"
+        class="rounded-md bg-red-bg px-[11px] py-[9px] text-note text-red"
+        role="alert"
+        data-test="set-password-error"
+      >
+        {{ error }}
       </div>
-
-      <div class="app-card-actions pt-0">
-        <v-btn
-          type="submit"
-          variant="flat"
-          color="primary"
-          block
-          :loading="submitting"
-          :disabled="!current || !next || !repeat || mismatch"
-          data-test="set-password-submit"
-        >
-          {{ $t('setPassword.submit') }}
-        </v-btn>
-      </div>
+      <UiButton
+        type="submit"
+        variant="primary"
+        size="xl"
+        class="mt-1"
+        block
+        :loading="submitting"
+        data-test="set-password-submit"
+      >
+        {{ $t('setPassword.submit') }}
+      </UiButton>
+      <button
+        type="button"
+        class="h-7 cursor-pointer border-none bg-transparent font-sans text-caption text-fg3 hover:text-fg"
+        data-test="set-password-logout"
+        @click="signOut"
+      >
+        {{ $t('app.logout') }}
+      </button>
     </form>
   </div>
 </template>
