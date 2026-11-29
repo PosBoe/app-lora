@@ -18,13 +18,11 @@ import (
 const pingTimeout = 5 * time.Second
 
 // Pool returns a pool on the database that LORA_CONFIG names, and closes it
-// when the test ends. It skips the test under -short, and when LORA_CONFIG is
-// not set. Run `task test:setup` first to create the migrated database.
+// when the test ends. It skips the test when LORA_CONFIG is not set. It does
+// not skip under -short: -short gates only stress, soak, and large-sweep
+// tests. Run `task test:setup` first to create the migrated database.
 func Pool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	if testing.Short() {
-		t.Skip("pgtest: the test needs PostgreSQL; run without -short")
-	}
 	path := os.Getenv("LORA_CONFIG")
 	if path == "" {
 		t.Skip("pgtest: LORA_CONFIG is not set; use the test tasks")

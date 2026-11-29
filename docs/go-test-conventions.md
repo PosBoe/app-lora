@@ -9,10 +9,10 @@ The root `AGENTS.md` says **when** to verify. This file holds what a test packag
 ## Lanes
 
 - `task test` runs `go vet`, every Go test with `-short`, and the frontend unit tests. Run it
-  before you open a PR.
+  before you open a PR. The Go tests include the tests that use the test database.
 - `task test:pkg -- ./system/...` runs the named packages only.
 - `task test:full` runs without `-short`. Gate stress, soak and large-sweep tests with
-  `testing.Short()`.
+  `testing.Short()`. Do not gate a test only because it uses the test database.
 - `task test:race` runs the race detector. Run it when you change concurrent code.
 - `go build ./...` does **not** compile test files. Run `go vet ./...` after you move a symbol
   between packages.
@@ -64,8 +64,8 @@ Integration tests dial a live PostgreSQL. Bring it up with `task up`, then creat
 `lora_test` database with `task test:setup`. The task drops the database first, so it is
 rerunnable.
 
-- A test that needs the database reads `config/test.yml` (the `LORA_CONFIG` the test tasks set)
-  and skips under `testing.Short()` when the database is not required for the change.
+- A test that needs the database gets its pool from `pgtest.Pool`. The pool reads
+  `config/test.yml`, the `LORA_CONFIG` that the test tasks set. The test runs in every lane.
 - A test isolates itself by the rows it creates, never by a global teardown. Scope every query
   and every delete to the test's own entities. Never write a bare `DELETE FROM <table>`.
 - **Never assert that your own row comes back from a globally scoped, page-limited read.** Such a

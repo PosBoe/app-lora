@@ -75,5 +75,6 @@ A service returns a `ruleError`. A handler returns it; `wrap` maps it to its sta
 
 ## Tests
 
-The tests use the test database through `pkg/pgtest`, so they skip under `-short`. Run them
-with `task test:full`, or with `LORA_CONFIG` set to the absolute path of `config/test.yml`.
+The tests use the test database through `pkg/pgtest`. Every test task runs them. Run
+`task up` and `task test:setup` first. To run `go test` directly, set `LORA_CONFIG` to the
+absolute path of `config/test.yml`; without it, the tests skip.

@@ -70,9 +70,9 @@ The binary is `cmd/lora`:
 ## Tests
 
 - `task test` — `go vet`, the Go tests with `-short`, and the frontend unit tests. Run it before
-  a PR.
+  a PR. The Go tests use the test database, so run `task up` and `task test:setup` first.
 - `task test:setup` — creates the migrated `lora_test` database for integration tests.
-- `task test:full` — every Go test without `-short`, also the tests that use the test database.
+- `task test:full` — every Go test without `-short`, also the stress, soak, and large-sweep tests.
 - `.github/workflows/ci.yml` runs these gates on every push to `main` and `dev` and on every pull
   request: `task test:setup`, `task test:vet`, `task test:full`, `task lint:go`, and in `vue/` the
   type check, the lint, the format check, the unit tests, the component tags, and the build.
