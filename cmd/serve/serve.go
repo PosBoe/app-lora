@@ -8,6 +8,9 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/waneock/app-lora/bootstrap"
+	"github.com/waneock/app-lora/core"
+	"github.com/waneock/app-lora/device"
+	"github.com/waneock/app-lora/pkg/clock"
 	"github.com/waneock/app-lora/pkg/pgdb"
 	"github.com/waneock/app-lora/system"
 )
@@ -28,7 +31,14 @@ func Command() *cli.Command {
 func Modules() []fx.Option {
 	return []fx.Option{
 		pgdb.Module,
+		clock.Module,
 		system.Module,
+		core.Module,
+		device.Module,
+		// Each context declares what it needs of the other, so core does
+		// not import device and device reads no table of core.
+		fx.Provide(func(s *device.Stats) core.DeviceStats { return s }),
+		fx.Provide(func(d *core.Directory) device.OrganizationNames { return d }),
 		Module,
 	}
 }
